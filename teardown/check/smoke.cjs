@@ -65,6 +65,30 @@ const events=[]
  element=controls['#plot']
  for(const wh of [[850,610],[955,363],[342,401]]){
    element.clientWidth=wh[0];element.clientHeight=wh[1];flow()
+   // The whole-product toolbar leaves more room once the disassembly starts.
+   // As in a browser, deliver the new plot height after the first frame.
+   go(0)
+   const back=visible().find(o=>o.name==='back'),screws=visible().find(o=>o.name==='screws')
+   const still=matchMedia('(prefers-reduced-motion: reduce)').matches
+   view.pose({step:1,labels:true});tick()
+   element.clientHeight+=21;flow();tick(284)
+   if(!still){
+     assert(screws.position.z<back.position.z&&back.position.z<0&&back.position.x===0,
+       'resizing skipped screw withdrawal at the start of step 1')
+     tick(650)
+     assert(back.rotation.y>0&&back.rotation.y<Math.PI,'missed rear shell rotation')
+     element.clientHeight+=3;flow();tick(50)
+     assert(back.rotation.y>0&&back.rotation.y<Math.PI,'resize interrupted shell rotation')
+     tick(600)
+   }
+   assert.equal(back.rotation.y,Math.PI)
+   rest();checkBounds()
+   view.pose({step:0,labels:true});tick()
+   element.clientHeight=wh[1];flow();tick(634)
+   if(!still)assert(back.rotation.y>0&&back.rotation.y<Math.PI,'resize skipped reassembly')
+   rest();checkBounds()
+   assert.equal(back.rotation.y,0)
+   assert.equal(back.position.lengthSq()+screws.position.lengthSq(),0)
    for(const n of [0,1,2,3,4,5,6,7,8,9,10,0,10,0]){
      go(n)
      const height=checkBounds()
@@ -84,6 +108,7 @@ const events=[]
        assert(sockets.length>=2)
        assert.equal(visible().length,22)
        const initial=camera.right
+       assert(root.matrixWorld.elements[0]>.99&&root.matrixWorld.elements[5]>.3,'player view has the grips hanging down')
        const [lt,rt]=[...magnets].sort((a,b)=>a.geometry.attributes.position.getX(0)-b.geometry.attributes.position.getX(0))
        const coils=levers.filter(m=>m.material.name==='回位扭簧').sort((a,b)=>a.geometry.attributes.position.getX(0)-b.geometry.attributes.position.getX(0))
        assert.equal(coils.length,2)
@@ -165,7 +190,17 @@ const events=[]
        go(1)
      }
    }
-   for(const id of Object.keys(parts)){go(0,id);assert.equal(visible().length,id==='main'?2:1)}
+   for(const id of Object.keys(parts)){
+     go(0,id)
+     assert.equal(visible().length,id==='main'?2:1)
+     const m=root.matrixWorld.elements
+     if(['main','key','face','back','dpad','abxy','menu','home'].includes(id)){
+       assert(m[0]>.99&&m[5]>.95&&Math.abs(m[1])<.03,id+' should be right side up with level rows')
+     }
+     if(['triggers','bumper'].includes(id)){
+       assert(m[0]>.99&&m[5]>.3&&m[9]<-.6,'player left must read left, triggers above shoulders')
+     }
+   }
    for(const step of [0,1,5,10]){
      go(step)
      for(const [side,part] of [['front','caps'],['back','back'],['top','bumper']]){
@@ -190,8 +225,9 @@ const events=[]
  view.inspect(false);rest()
  assert(!visible().find(g=>g.name==='face').children[0].material.transparent)
  go(2,'press')
- for(const lens of ['spring','switch','all']){
+ for(const lens of ['rear','spring','switch','all']){
    view.inspect(lens);rest();checkBounds()
+   assert(root.matrixWorld.elements[5]>.3,'grips should stay below the shoulder line in '+lens)
    view.press('lb',1);view.press('rt',.9);rest()
    view.press('lb',0);view.press('rt',0);rest()
  }

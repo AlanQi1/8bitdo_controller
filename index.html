@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f7f8f5">
+<meta name="theme-color" content="#101f1c">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg?v=04e5cf3a51d43eed">
-<title>8BitDo Ultimate C · 手柄拆解实验室</title>
-<meta name="description" content="旋转查看 8BitDo Ultimate C 手柄，跟随 10 步拆解对照 24 张实拍图，探索三维爆炸图，独立试按左右扳机和肩键。">
-<meta property="og:title" content="8BitDo Ultimate C · 手柄拆解实验室">
-<meta property="og:description" content="从整机到爆炸图，对照 24 张实拍图，试按左右扳机和肩键。">
+<title>拆解学习与实践 · 8BitDo Ultimate C</title>
+<meta name="description" content="拆解一只 8BitDo Ultimate C 手柄，结合 24 组零件、实拍与机械互动，学习装配、布局、手感和反馈设计。">
+<meta property="og:title" content="拆解学习与实践 · 8BitDo Ultimate C">
+<meta property="og:description" content="从开壳到试按，跟随 10 步拆解，用 24 组零件学习工业设计。">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/AlanQi1/8bitdo_controller/main/public/assets/teardown/share.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="8BitDo Ultimate C 手柄拆解实验室与手柄三维模型">
+<meta property="og:image:alt" content="8BitDo Ultimate C 手柄三维拆解">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="8BitDo Ultimate C · 手柄拆解实验室">
-<meta name="twitter:description" content="从整机到爆炸图，对照 24 张实拍图，试按左右扳机和肩键。">
+<meta name="twitter:title" content="拆解学习与实践 · 8BitDo Ultimate C">
+<meta name="twitter:description" content="从开壳到试按，跟随 10 步拆解，用 24 组零件学习工业设计。">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/AlanQi1/8bitdo_controller/main/public/assets/teardown/share.jpg">
-<meta name="twitter:image:alt" content="8BitDo Ultimate C 手柄拆解实验室与手柄三维模型">
+<meta name="twitter:image:alt" content="8BitDo Ultimate C 手柄三维拆解">
 <style>/* Studio stage */
 :root{--ink:#181c1b;--sub:#535e59;--muted:#606963;--blue:#147455;--action:#19815c;--hair:#17241918;--gray:#f0f2ef;--ease:cubic-bezier(.19,1,.28,1);--outer:clamp(24px,3.5vw,78px);--head:clamp(64px,8.5dvh,88px);--strip:clamp(113px,15dvh,154px);--icon:42px;--rail:66px;--bottom:74px}
 *{box-sizing:border-box}
@@ -557,6 +557,327 @@ h1,.copy h1,[data-scene=hero] .copy h1{letter-spacing:-.04em;margin-top:0}
  .galleryBody{height:calc(92dvh - 106px)}
  .caption{padding-block:2px}
 }
+
+/* The 3D bench and the paper field guide share a single chapter strip. */
+:root{--deck:#101e1b;--mint:#bef489;--shell:#f6f7ef;--ink:#12231e;--blue:#0d694b;--action:#167352;--outer:clamp(20px,2.7vw,64px);--head:clamp(62px,8.3dvh,88px);--strip:clamp(106px,14.7dvh,155px)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+header,.chapters{background:var(--deck);color:#f6f9f5;border-color:#f1fff221}
+.brand{font-size:clamp(16px,1.32vw,24px);letter-spacing:.01em;gap:12px}
+.brand svg{color:#f6faf5}
+.brand path[stroke]{stroke:var(--deck)}
+.brand circle{stroke:var(--deck);stroke-width:.9;transform-origin:center}
+.tabs{background:#ffffff0c;padding:4px}
+.tabs button,.tools button{color:#ccdad4}
+.tabs [aria-pressed=true],#mechanics[aria-expanded=true]{background:var(--mint);color:#13281a;box-shadow:none}
+.tools button:hover,.tabs button:hover:not([aria-pressed=true]){background:#ffffff14;color:var(--mint)}
+#book{width:auto;padding:0 12px;gap:7px;font-weight:600;font-size:14px;color:var(--mint);border-radius:30px}
+#demos{color:var(--ink);right:calc(50% - 245px)}
+header [data-tip]::after,#stage [data-tip]::after,.transport [data-tip]::after{color:var(--ink);background:white}
+#lab{background:var(--shell);padding:0;gap:0;grid-template-columns:minmax(0,1fr) clamp(355px,35.8vw,755px)}
+#stage{overflow:hidden;background:radial-gradient(ellipse 76% 94% at 53% 42%,#507364 0%,#304f44 38%,#1a352e 71%,#102621 100%);--tool:#172e29;--wire:#d1f9e655}
+#stage::before{content:"";position:absolute;inset:0;background-image:radial-gradient(#d7f8dd38 .72px,transparent .9px);background-size:22px 22px;mask-image:radial-gradient(ellipse,#0002 28%,#000b 76%,#0004);pointer-events:none}
+#dial,#shade,#lab #stage :is(#plot,#pins,#fallback){inset:clamp(36px,5.4dvh,58px) 2.1vw var(--bottom) calc(var(--rail) + 1.8vw)}
+#dial::before,#dial::after,.arc{position:absolute;inset:0;margin:auto;aspect-ratio:1;width:min(87cqw,93cqh);border-radius:50%}
+#dial::before{background:radial-gradient(circle at 45% 41%,#c9eda417 45%,#c9eda404 72%);border-color:#e4ffec4a;outline-color:#d9ffeb20;outline-offset:min(3.5cqw,4cqh)}
+#dial::after{background:repeating-conic-gradient(#e6fff49c 0 .16deg,transparent .26deg 2deg);mask-image:radial-gradient(closest-side,transparent calc(100% - 8px),black calc(100% - 7px),black calc(100% - 2px),transparent 100%)}
+.arc{background:conic-gradient(from 201deg,var(--mint) 0 26deg,transparent 26deg 180deg,var(--mint) 180deg 206deg,transparent 206deg);mask-image:radial-gradient(closest-side,transparent calc(100% - 2px),black calc(100% - 1.6px));transform:rotate(var(--position));transition:transform .85s var(--ease)}
+#lab:not([data-scene=hero]) #dial{opacity:.28}
+#dial{transition:opacity .6s}
+#shade::after{width:min(76%,112cqh);height:13%;bottom:0;background:radial-gradient(ellipse closest-side,#081410ac,transparent);filter:blur(8px)}
+#bar{left:var(--outer)}
+#bar,.views,#sceneTools>*{color:#f3f8f4;background:var(--tool);box-shadow:0 0 0 1px #e0fff326,0 6px 16px #07171112}
+#bar button,#hint,[data-scene=joint] #gap{color:#e1eee6}
+#bar hr{background:#d1f9e64a}
+#bar button:hover,.views button:hover:not([aria-pressed=true]),#sceneTools button:hover{background:#ffffff1a;color:var(--mint)}
+#bar button[aria-pressed=true],#sceneTools button[aria-pressed=true],.views [aria-pressed=true]{color:#102319;background:var(--mint)}
+#sceneTools{top:clamp(12px,2.2vh,24px);left:calc(var(--rail) - .3vw)}
+#under{right:2.1vw;left:calc(var(--rail) + 1.8vw)}
+#hint{font-size:clamp(12px,.93vw,15px);color:#c2d9cf}
+#hint svg{color:#dceee8}
+#clasp{background:var(--mint);color:var(--deck)}
+[data-scene=joint] #gap{color:var(--ink)}
+.pin svg.leader{stroke:#f4fff5b8}
+.pin button{color:#f7fff9;background:#112620e8;box-shadow:0 0 0 1px #dcffdf4a;line-height:1.1;font-weight:550;letter-spacing:.015em}
+.pin em{color:var(--mint)}
+.pin:is(.hot,:has(button:is(:hover,:focus-visible))) :is(button,em){color:#10271e;background:var(--mint)}
+.pin:is(.hot,:has(button:is(:hover,:focus-visible))) svg.leader{stroke:var(--mint)}
+#loading div{background:var(--mint)}
+/* An open page, with the observed object, explanation and next action in that order. */
+aside{padding:0 clamp(24px,3.15vw,84px);background:var(--shell);container:page / size}
+#panel{gap:clamp(12px,3cqh,34px);--size:clamp(45px,8.6cqh,68px);max-width:540px;margin:auto}
+.wordmark{height:auto;width:100%;max-width:69cqh}
+.copy h1{letter-spacing:-.038em;font-size:clamp(33px,min(13cqw,9cqh),86px);margin:0 0 1.6cqh}
+[data-scene=detail] .copy h1{font-size:clamp(27px,min(10.5cqw,8cqh),64px)}
+.copy p,[data-scene=hero] .copy p{font-size:clamp(14px,min(4.35cqw,2.67cqh),21px);color:#44554d;line-height:1.47}
+.copy .meta{margin-top:.75cqh;justify-content:space-between;gap:4px;font-size:clamp(13px,3.66cqw,16px)}
+.meta button{padding-block:4px}
+#panel .reference{height:clamp(90px,min(62cqw,34cqh),365px);border-radius:14px;background:#1b3e39}
+#panel .reference:not([data-pic="1"]){height:min(69cqw,38cqh)}
+#lab[data-scene=detail] .reference{height:min(59cqw,30cqh)}
+.reference img{object-position:50% 51%}
+.reference>span,.reference>i{background:#0a211fc9}
+.question{white-space:normal;text-align:left;display:grid;gap:7px;justify-content:stretch;animation:in .41s var(--ease) .07s both;align-content:start}
+.question>span:first-child{display:flex;align-items:center;gap:7px;color:var(--blue);font-size:clamp(13px,3.5cqw,16px);font-weight:650}
+.question svg{width:18px;height:18px}
+.question svg:last-child{margin-left:auto;width:21px;transition:transform .3s var(--ease)}
+.question em{font-style:normal;font-weight:500;border-left:1px solid #b4c2b5;line-height:1;padding-left:8px;color:#53655c}
+.question strong{font-size:clamp(17px,min(5.55cqw,3.72cqh),32px);line-height:1.38;letter-spacing:-.015em;text-wrap:pretty}
+.question:hover strong{color:var(--blue)}
+.question:hover svg:last-child{transform:translateX(4px)}
+.why{font-size:clamp(14px,3.8cqw,17px);line-height:1.65;color:#46554f;text-wrap:pretty}
+.actions button{border-radius:14px}
+.primary{background:#12392e;letter-spacing:.02em;box-shadow:none;padding-inline:4.2% 5.5%}
+.primary:hover{background:#0c543f}
+.primary .a{background:var(--mint)}
+.secondary{background:#e7ece3;border:0}
+.secondary:hover{background:#dce8d8}
+[data-scene=detail] .copy>p{display:none}
+[data-scene=detail] #panel{gap:clamp(11px,2.5cqh,28px)}
+[data-scene=detail] .copy h1{margin-bottom:.7cqh}
+/* The filmstrip is keyed to the current step, including during playback. */
+.chapters{gap:2.1vw}
+.transport{width:clamp(104px,9vw,172px)}
+#play{background:var(--mint);color:#162b1d}
+#play:hover{background:#dafeb2;color:#162b1d}
+.transport button:hover{color:var(--mint)}
+.rate,.rate strong{color:#dcece5}
+#speed{background:#ffffff14;color:#f0fff5}
+#dots button{color:#c4d4cc}
+#dots b{color:#9aaeab}
+#dots :is([aria-current=step],button:hover) :is(span,b){color:var(--mint)}
+#dots button div{border-radius:8px;background:#0c1715}
+#dots [aria-current=step] div{outline-color:var(--mint)}
+#dots img{opacity:.78;filter:saturate(.62)}
+#dots .playable{background:#143c32;color:var(--mint)}
+#stage :focus-visible,header :focus-visible,.chapters :focus-visible{outline-color:var(--mint)}
+
+/* Keep the material visible and operable alongside a lesson. */
+#study{position:absolute;z-index:3;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--shell);animation:pageIn .34s var(--ease) both}
+@keyframes pageIn{from{opacity:.4;transform:translateX(18px)}}
+.studyHead,.folio h3,.save,#compare,.save button,#proof,#compare button{display:flex;align-items:center;gap:8px}
+.studyHead{justify-content:space-between;padding:clamp(12px,2.5dvh,30px) 8%;border-bottom:1px solid var(--hair);color:#235b43}
+#closeStudy{border-radius:50%;background:#e3ebe1;height:35px;width:35px}
+#closeStudy:hover{background:#d2dfce}
+.folio,.volume{padding:clamp(16px,3dvh,36px) 8%;overflow:auto;scrollbar-width:thin;scrollbar-color:#b4c4b9 transparent;overscroll-behavior:contain}
+.folio h2{font-size:clamp(24px,6.65cqw,38px);line-height:1.32;letter-spacing:-.02em;text-wrap:balance}
+.folio p{font-weight:400;font-size:clamp(14px,3.78cqw,18px);line-height:1.73;color:#364b43;text-wrap:pretty}
+#principle{margin:12px 0 0;font-size:clamp(15px,4cqw,20px);color:#20372d}
+.folio h3,.folio label{margin:clamp(14px,2.6dvh,26px) 0 6px;color:var(--blue);font-size:15px;font-weight:650;justify-content:space-between}
+#proof,#compare button,.save button{gap:5px;font-size:13px;font-weight:600;color:var(--blue)}
+#proof svg,#compare svg,.save svg,#lessons svg{width:16px;height:16px}
+#compare{margin:14px 0 22px;gap:8px;flex-wrap:wrap}
+#compare button{padding:11px;background:#e2eddf;border-radius:9px}
+#compare button:hover{background:#d3e8d2}
+#proof:hover,.save button:not(:disabled):hover{text-decoration:underline;text-underline-offset:4px}
+.folio label{display:block;padding-top:18px;border-top:1px solid var(--hair)}
+#memo{font:inherit;font-size:14px;line-height:1.6;min-height:85px;resize:vertical;width:100%;border-radius:10px;border:1px solid #cfd8cc;background:#fffefa;padding:12px;color:inherit;caret-color:var(--blue)}
+.save{justify-content:space-between;color:var(--muted);font-size:12px;line-height:1.5;gap:12px}
+.save button{padding:10px 0}
+#reading{inset-inline:5%}
+#handbook{background:var(--shell);width:min(93vw,610px)}
+#handbook .modalHead{background:inherit;padding-inline:6%;padding-block:15px}
+#handbook .modalHead h2{font-size:21px}
+#handbook .volume{padding:20px 6% 13px;overflow:visible}
+#subjects{display:flex;gap:6px;background:#e5ecdf;border-radius:10px;padding:4px}
+#subjects button{flex:1;font-size:14px;height:36px;border-radius:8px;color:#355f4c;font-weight:600}
+#subjects [aria-pressed=true]{background:#143d30;color:var(--mint)}
+#subjects button:hover:not([aria-pressed=true]){background:#eff3ec}
+#prompt{margin:24px 0 12px;font-size:clamp(18px,3.9vw,23px);line-height:1.4;text-wrap:balance}
+#lessons button{justify-content:flex-start;text-align:left;gap:17px;width:100%;padding-block:clamp(10px,1.55dvh,20px);border-top:1px solid var(--hair);white-space:normal;animation:in .32s var(--ease) both}
+#lessons button:hover{color:var(--blue)}
+#lessons span{font-weight:650;color:#257355;font-variant-numeric:tabular-nums}
+#lessons small{display:block;font-size:12px;margin-bottom:5px;color:#506158}
+#lessons strong{font-size:clamp(14px,3.6vw,16px);font-weight:600;line-height:1.4}
+#lessons svg{margin-left:auto;flex-shrink:0}
+.volume .save{padding-top:9px;border-top:1px solid var(--hair)}
+@container page (max-height:550px){
+ #panel{gap:12px;--size:44px}
+ #panel .reference,#panel .reference:not([data-pic="1"]){height:min(56cqw,31cqh)}
+ #lab[data-scene=detail] .reference{height:min(54cqw,26cqh)}
+ .copy h1{margin-bottom:5px}
+ .copy .meta{font-size:12px}
+ .question{gap:4px}
+ .why{font-size:13px;line-height:1.52}
+}
+@media(max-width:1160px){
+ :root{--outer:2.3vw}
+ #lab{grid-template-columns:minmax(0,1fr) max(305px,35.6vw)}
+ aside{padding-inline:2.45vw}
+ .tabs button{padding-inline:13px}
+ .tools #book{padding:0;width:var(--icon)}
+ #book span{display:none}
+ #demos{right:calc(50% - 210px)}
+ #under{gap:14px;left:var(--outer)}
+ #hint{gap:12px}
+ #bar{left:1.6vw}
+}
+@media(max-width:970px){
+ :root{--strip:100px}
+ .tabs button{padding-inline:10px}
+ .tools button{width:32px}
+ #lab{grid-template-columns:minmax(0,1fr) max(255px,34.6vw)}
+ .copy p{font-size:13px}
+ #demos{right:calc(50% - 180px)}
+ #panel .reference:not([data-pic="1"]){height:68cqw}
+ #bar{left:1vw}
+ #dial,#shade,#lab #stage :is(#plot,#pins,#fallback){right:1vw;left:calc(var(--rail) + 1.2vw)}
+ #hint{gap:14px;flex:none}
+ .transport{width:94px}
+ #tryKeys button{padding-inline:0}
+ #lab[data-scene=press] #under{gap:9px}
+ #lab[data-scene=press] #spacing{width:9vw}
+}
+@media(max-width:880px){
+ .brand{font-size:14px;gap:7px}
+ .tabs button{padding-inline:8px;font-size:12px}
+ .tabs #mechanics i{display:none}
+ #book,.tools button{width:30px}
+ #demos{right:calc(50% - 150px)}
+}
+@media(max-width:760px) and (orientation:portrait),(max-width:610px){
+ :root{--icon:35px;--head:100px;--bottom:74px;--outer:4.2vw;--strip:98px;--rail:0px}
+ .brand{font-size:clamp(14px,4vw,17px);gap:7px}
+ .tools button,.tools #book{width:clamp(28px,8.7vw,38px)}
+ .tabs button{padding:0 3px;font-size:clamp(12px,3.5vw,15px)}
+ #demos{right:var(--outer)}
+ #lab{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(0,1fr) auto;overflow:visible}
+ #dial,#shade,#lab #stage :is(#plot,#pins,#fallback){inset:clamp(24px,3.8dvh,34px) 2px var(--bottom)}
+ #stage{background:radial-gradient(ellipse at 50% 43%,#4a6b5e,#25463b 62%,#132c26)}
+ #sceneTools{left:0;top:9px}
+ #bar{left:var(--outer)}
+ #under{inset:auto 0 0;gap:6px}
+ #hint{gap:4vw;flex-basis:100%}
+ #lab[data-scene=press] #under{gap:6px}
+ #lab[data-scene=press] #spacing{width:clamp(42px,calc(54vw - 126px),150px)}
+ #lab[data-scene=joint] #gap{color:#ecfff6}
+ [data-scene=joint] #clasp{margin-right:8px}
+ aside{position:static;container-type:normal;padding:clamp(12px,1.8dvh,19px) var(--outer);border:0}
+ #panel{grid-template-columns:minmax(0,1fr) 37%;grid-template-rows:auto auto;gap:10px 4%;--size:40px;max-width:570px}
+ #panel .copy{grid-row:1;grid-column:1;align-self:center}
+ #panel .copy h1{font-size:clamp(22px,6.5vw,33px);margin-bottom:3px}
+ #panel .copy p{font-size:clamp(12px,3.28vw,15px)}
+ #panel .copy .meta{font-size:11px;gap:7px;margin-top:3px;justify-content:flex-start}
+ .meta button{padding:3px 0}
+ #panel .reference,#panel .reference:not([data-pic="1"]),#lab[data-scene=detail] .reference{grid-row:1;grid-column:2;height:auto;min-height:0;aspect-ratio:1.55;border-radius:10px}
+ .wordmark{width:95%;max-width:245px;margin-bottom:7px}
+ #panel .actions{grid-column:1/-1;gap:10px}
+ .actions button{border-radius:11px}
+ .actions .clip{padding-inline:16px;font-size:13px}
+ .actions:has(.clip) .primary{justify-content:flex-start;padding-inline:10px 15px}
+ .actions:has(.clip) .primary i{display:inline-grid}
+ .question{grid-column:1/-1;display:flex;align-items:center;gap:8px;padding:8px 0 0;border-top:1px solid var(--hair);justify-content:flex-start}
+ .question>span:first-child{font-size:12px;gap:4px;flex-shrink:0}
+ .question svg{width:15px;height:15px}
+ .question strong{font-size:clamp(13px,3.62vw,16px);line-height:1.46;padding-right:18px}
+ .question em{display:none}
+ .question svg:last-child{position:absolute;right:0;width:16px}
+ .question{position:relative}
+ #lab[data-scene=detail] #panel{gap:9px 4%}
+ #lab[data-scene=detail] .question{display:grid;grid-template-columns:auto 1fr;gap:4px 7px}
+ .why{grid-column:1/-1;font-size:12px;line-height:1.47}
+ #reading,#study{position:fixed;inset:auto 0 0;max-height:73dvh;border-radius:20px 20px 0 0;z-index:5;box-shadow:0 -14px 60px #07151035}
+ #study{height:68dvh}
+ .studyHead{padding:10px 6%}
+ .folio{padding:16px 6% max(20px,env(safe-area-inset-bottom))}
+ .folio h2{font-size:23px}
+ .folio p,#principle{font-size:15px}
+ .chapters{gap:9px}
+ .transport{width:85px}
+}
+
+@media(max-height:740px) and (orientation:portrait){
+ :root{--head:89px;--strip:83px;--bottom:65px}
+ aside{padding-block:9px}
+ #panel,#lab[data-scene=detail] #panel{row-gap:7px;--size:36px}
+ #panel .reference,#panel .reference:not([data-pic="1"]),#lab[data-scene=detail] .reference{max-height:79px}
+ .question{padding-top:5px}
+ #hint{font-size:11px}
+}
+@media(max-width:365px){
+ .brand{font-size:13px;gap:5px}
+ .brand svg{width:24px}
+ #bar button{width:29px}
+ .question>span:first-child svg:first-child{display:none}
+ .tabs button{font-size:12px}
+ #panel .copy .meta{font-size:10px}
+}
+@media(max-height:640px) and (max-width:610px){
+ body{min-height:625px;overflow-y:auto}
+}
+@media(max-height:630px) and (orientation:landscape) and (min-width:611px){
+ :root{--head:50px;--strip:79px;--bottom:49px;--icon:31px;--outer:2vw;--rail:43px}
+ .brand{font-size:13px}
+ .tools button,.tools #book{width:28px}
+ .tabs button{font-size:12px;padding:0 7px}
+ .tabs button i,.tabs #mechanics i,#book span{display:none}
+ #under{left:var(--outer);right:1vw}
+ #lab #sceneTools{top:6px}
+ #lab #stage :is(#plot,#pins,#fallback),#dial,#shade{top:27px}
+ #panel,#lab[data-scene=detail] #panel{gap:8px;--size:34px}
+ #panel .copy h1{font-size:clamp(20px,5.65dvh,31px);margin-bottom:3px}
+ .wordmark{max-width:47cqh}
+ #panel .reference,#panel .reference:not([data-pic="1"]),#lab[data-scene=detail] .reference{height:30cqh}
+ .question{display:flex;gap:8px;align-items:center}
+ .question strong{font-size:13px}
+ .question>span:first-child{font-size:0;gap:0}
+ .question em,.question svg:last-child,.why{display:none}
+ #lab[data-scene=detail] .question{display:grid;grid-template-columns:auto 1fr;gap:5px 7px}
+ [data-scene=detail] .why{display:block;font-size:12px;line-height:1.45;grid-column:1/-1}
+ .meta button{padding:2px 0}
+ .meta>span{display:flex}
+ #lab[data-scene=press] #under{gap:5px}
+ #lab[data-scene=press] #spacing{width:6vw}
+ #tryKeys button{width:36px;padding:0}
+ #lab[data-scene=press] #gap{padding-inline:5px;gap:4px}
+ .actions .clip{padding:0 10px}
+ .primary{font-size:13px}
+}
+@media(max-width:715px) and (orientation:landscape) and (min-width:611px){
+ .brand svg{display:none}
+ .tools button,.tools #book{width:25px}
+ .tabs button{font-size:11px;padding:0 6px}
+ #lab{grid-template-columns:minmax(0,1fr) 231px}
+ #hint{display:none}
+ #tryKeys button{width:31px;font-size:12px}
+ #selector button{width:25px}
+ .pin button em{display:none}
+}
+@media(max-height:430px) and (min-width:611px){
+ body{min-height:365px;overflow-y:auto}
+ #panel .copy .meta{font-size:11px}
+ #lab[data-scene=detail] #panel{row-gap:5px}
+ #lab[data-scene=detail] .reference{height:25cqh}
+ #panel .why{font-size:11px}
+ #panel .primary kbd{min-width:0}
+ #panel .reference,#panel .reference:not([data-pic="1"]){height:25cqh}
+ #panel .copy h1{font-size:19px}
+ #lab[data-scene=detail] .reference{height:21cqh}
+}
+@media(prefers-reduced-motion:reduce){.arc,#dial{transition:none}}
+@media(max-width:760px) and (orientation:portrait),(max-width:610px){
+ body.studying{--strip:0px;--bottom:46px}
+ .studying #lab{grid-template-rows:minmax(0,1fr) min(51dvh,560px)}
+ .studying #hint,.studying #panel,.studying .chapters{display:none}
+ .studying aside{position:relative;padding:0}
+ .studying #study{position:absolute;inset:0;height:auto;max-height:none;box-shadow:none;border-radius:0}
+ .studying #bar{bottom:6px}
+ .studying #under{padding-top:2px}
+}
+#method{margin:0 0 18px;font-size:14px;line-height:1.72;color:#40584b}
+#stage::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse 72% 78% at 53% 45%,#b7d6be91 12%,#abcab55c 54%,transparent 88%);pointer-events:none;opacity:0;transition:opacity .55s}
+#lab[data-tone=lift] #stage::after{opacity:1}
+#stage::before,#stage::after{z-index:-1}
+#sceneTools #lenses button{padding-inline:13px}
+#panel .question:focus-visible{border-radius:5px}
+@media(max-width:970px){
+ #sceneTools #lenses button{padding-inline:8px}
+ #panel .copy .meta{flex-wrap:wrap}
+}
+@media(max-width:760px) and (orientation:portrait),(max-width:610px){
+ #sceneTools #lenses button{padding-inline:clamp(7px,2.55vw,14px)}
+}
+@media(max-width:360px){#sceneTools #lenses button{font-size:11px}}
+@media(prefers-reduced-motion:reduce){#stage::after{transition:none}}
 </style>
 </head>
 <body>
@@ -568,7 +889,7 @@ h1,.copy h1,[data-scene=hero] .copy h1{letter-spacing:-.04em;margin-top:0}
    <circle cx="41.2" cy="9.5" r="2.55" fill="#ffd04c"/><circle cx="35.7" cy="15" r="2.55" fill="#6bb5ff"/>
    <circle cx="46.7" cy="15" r="2.55" fill="#ff776c"/><circle cx="41.2" cy="20.5" r="2.55" fill="#66dc88"/>
   </svg>
-  拆解实验室
+  拆解学习与实践
  </div>
  <nav class="tabs" aria-label="展示模式">
   <button data-mode="0" aria-pressed="true"><i data-i="pad"></i>整机</button><button data-mode="1"><i data-i="layers"></i>分步拆解</button><button data-mode="2"><i data-i="explode"></i>爆炸图</button>
@@ -580,6 +901,7 @@ h1,.copy h1,[data-scene=hero] .copy h1{letter-spacing:-.04em;margin-top:0}
   <button data-demo="stick"><i data-i="stick"></i>摇杆与灯环<i data-i="next"></i></button>
  </div>
  <div class="tools">
+  <button id="book" aria-label="设计手册" aria-haspopup="dialog"><i data-i="book"></i><span>设计手册</span></button>
   <button id="photos" aria-label="实拍图集" data-tip="实拍图集"><i data-i="picture"></i></button>
   <button data-catalog aria-label="零件目录" data-tip="零件目录"><i data-i="list"></i></button>
   <button id="help" aria-label="操作指南" data-tip="操作指南"><i data-i="help"></i></button>
@@ -588,7 +910,7 @@ h1,.copy h1,[data-scene=hero] .copy h1{letter-spacing:-.04em;margin-top:0}
 </header>
 <main id="lab">
  <section id="stage" aria-label="三维手柄">
-  <div id="dial" aria-hidden="true"></div>
+  <div id="dial" aria-hidden="true"><div class="arc"></div></div>
   <div id="shade"></div>
   <div id="plot" tabindex="0" role="application" aria-label="拖动旋转，滚轮或双指缩放，聚焦后可用方向键旋转、加减号缩放"><div id="hoverName" hidden></div></div>
   <div id="loading" role="progressbar" aria-label="载入三维模型" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
@@ -596,7 +918,7 @@ h1,.copy h1,[data-scene=hero] .copy h1{letter-spacing:-.04em;margin-top:0}
   <div id="pins"></div>
   <div id="sceneTools">
    <div id="lenses" hidden role="group" aria-label="观察角度">
-    <button data-lens="all">总览</button>
+    <button data-lens="all">握持</button><button data-lens="rear">背面</button>
     <button data-lens="spring" id="springs">回位簧</button>
     <button data-lens="switch">副板微动</button>
    </div>
@@ -632,6 +954,21 @@ h1,.copy h1,[data-scene=hero] .copy h1{letter-spacing:-.04em;margin-top:0}
  </section>
  <aside><div id="panel" aria-live="polite"></div>
   <article id="reading" hidden aria-labelledby="readTitle"><div><h2 id="readTitle"></h2><button id="fold" aria-label="收起细节"><i data-i="x"></i></button></div><p></p><div class="related"></div></article>
+  <article id="study" hidden aria-labelledby="studyTitle">
+   <div class="studyHead"><strong id="studyPart"></strong><button id="closeStudy" aria-label="收起设计讲解"><i data-i="x"></i></button></div>
+   <div class="folio">
+    <h2 id="studyTitle"></h2>
+    <p id="principle"></p>
+    <h3>看实物<button id="proof"><i data-i="picture"></i><span></span><i data-i="next"></i></button></h3>
+    <p id="observe"></p>
+    <h3>设计取舍</h3><p id="tradeoff"></p>
+    <h3>动手验证</h3><p id="practice"></p>
+    <div id="compare"></div>
+    <label for="memo">我的实践记录</label>
+    <textarea id="memo" maxlength="1200" rows="3" placeholder="记录你的观察、改进方案或验证结果"></textarea>
+    <div class="save"><span id="saved" role="status"></span><button data-export><i data-i="save"></i>导出笔记</button></div>
+   </div>
+  </article>
  </aside>
 </main>
 <section class="chapters" aria-label="拆解进度">
@@ -643,6 +980,15 @@ h1,.copy h1,[data-scene=hero] .copy h1{letter-spacing:-.04em;margin-top:0}
  </div>
  <div id="dots" aria-label="按实拍跳转"></div>
 </section>
+<dialog id="handbook" aria-labelledby="bookTitle">
+ <div class="modalHead"><h2 id="bookTitle">设计手册</h2><button data-close aria-label="关闭"><i data-i="x"></i></button></div>
+ <div class="volume">
+  <div role="group" id="subjects" aria-label="按设计主题查看"></div>
+  <h3 id="prompt"></h3><p id="method"></p>
+  <div id="lessons"></div>
+  <div class="save"><span id="stats"></span><button data-export><i data-i="save"></i>导出笔记</button></div>
+ </div>
+</dialog>
 <dialog id="catalog"><div class="modalHead"><h2>零件目录</h2><button data-close aria-label="关闭"><i data-i="x"></i></button></div><p>点选查看 · 编号对应爆炸图</p><div class="entries"></div></dialog>
 <dialog id="gallery">
  <div class="modalHead"><h2>实拍图集</h2><div id="picNum"></div><button data-close aria-label="关闭"><i data-i="x"></i></button></div>
@@ -667,9 +1013,9 @@ h1,.copy h1,[data-scene=hero] .copy h1{letter-spacing:-.04em;margin-top:0}
    <div><kbd>WASD</kbd>左摇杆</div><div><kbd>IJKL</kbd>右摇杆</div>
   </div>
   <div class="padState"><i data-i="pad"></i><span>支持键盘和标准手柄</span></div>
-  <small>按实拍比例重建 · 仅供结构展示</small>
+  <small>点选零件看设计讲解，在设计手册中按主题回顾。笔记保存在本浏览器，可导出为 Markdown 文件。<br>模型按照片比例重建，设计分析为教学推演。</small>
  </div>
 </dialog>
-<script src="./teardown/app.js?v=52b237211f542363" defer></script>
+<script src="./teardown/app.js?v=d554d7a1e3cdb60a" defer></script>
 </body>
 </html>

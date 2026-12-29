@@ -5,6 +5,8 @@ import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {parts, steps, captions} from '../src/parts.js'
 import * as inspect from '../src/inspect.js'
+import {createStudy} from '../src/study.js'
+import {lessons} from '../src/lessons.js'
 import {imageStage} from '../src/gallery.js'
 
 const source = name => readFileSync(new URL('../src/'+name, import.meta.url), 'utf8')
@@ -90,6 +92,8 @@ class Element {
 const document = new Element('document')
 const window = new Element('window')
 const routes=[]
+const memos=new Map()
+window.localStorage={getItem:k=>memos.get(k),setItem:(k,v)=>memos.set(k,v),removeItem:k=>memos.delete(k)}
 window.location={hash:''}
 window.history={
   pushState(state,title,hash){routes.push(hash);window.location.hash=hash},
@@ -165,7 +169,7 @@ view.press=(k,value,direct)=>{
 for (const op of ['preset','reset','labels','zoom','orbit','clasp','expand','cover']) view[op]=value=>{calls[op]=value}
 runInNewContext(app, {
   document, window, performance:{now:()=>now}, parts, steps, captions, __PHOTOS__:photos, __THUMBS__:photos, __COVER__:cover,
-  ...inspect, imageStage, mechanicalSound:()=>sound,
+  ...inspect, imageStage, createStudy, mechanicalSound:()=>sound,
   viewer: async (choose,hold,handleSurface,options)=>{
     pick=choose;surface=handleSurface
     assert.equal(options.sound,sound)
@@ -651,4 +655,67 @@ click('#nextPic')
 assert.ok(!image.classList.contains('expand'))
 assert.equal(image.style.transform,'translate3d(0px,0px,0) scale(1)')
 key('b')
+
+// Each stage leads to a specific part. Lessons must be reachable from the
+// model and the index, and the practice journal must never drive the pad.
+assert.deepEqual(Object.keys(lessons).sort(),Object.keys(parts).sort())
+for(const step of steps.keys()){
+  click('[data-step='+step+']')
+  const k=$('.question').dataset.learn
+  assert.ok(parts[k])
+  click('.question');scene(step,k)
+  assert.equal($('.question').dataset.learn,k)
+  click('.question')
+  assert.equal($('#studyTitle').textContent,lessons[k].title)
+  assert.equal($('#principle').textContent,lessons[k].principle)
+  assert.equal($('#panel').inert,true)
+  click('#closeStudy')
+  assert.equal($('#panel').inert,false)
+  key('b');scene(step)
+}
+const visited=new Set()
+for(const theme of ['装配','手感','布局','反馈']){
+  const keys=Object.keys(lessons).filter(k=>lessons[k].theme===theme)
+  assert(keys.length===6)
+  for(const k of keys){
+    click('#book');click('[data-topic='+theme+']')
+    assert($('#handbook').open)
+    assert.deepEqual(document.querySelectorAll('[data-entry]').map(b=>b.dataset.entry),keys)
+    click('[data-entry='+k+']')
+    assert.equal(pose.id,k)
+    const l=lessons[k]
+    assert(!$('#handbook').open&&!$('#study').hidden)
+    for(const name of ['observe','practice','tradeoff','principle']){
+      assert.equal($('#'+name).textContent,l[name])
+      assert(l[name].length>8&&!l[name].includes('？'))
+    }
+    assert.ok(l.compare!==k&&parts[l.compare])
+    click('#proof');assert($('#gallery').open)
+    key('b');assert(!$('#study').hidden)
+    const memo=$('#memo')
+    memo.value='<input> '+k;memo.oninput()
+    for(const action of ['a','b','x','y',' ','ArrowLeft','ArrowUp','+'])key(action,{target:memo})
+    assert.equal(pose.id,k)
+    assert.equal(memos.get('82cf.design.v1.'+k),memo.value)
+    click('#closeStudy');click('.question')
+    assert.equal(memo.value,'<input> '+k)
+    memo.value='';memo.oninput()
+    assert.equal(memos.size,0)
+    click('[data-compare]');assert.equal(pose.id,l.compare)
+    assert.equal($('#studyTitle').textContent,lessons[l.compare].title)
+    key('Escape');assert($('#study').hidden)
+    visited.add(k)
+  }
+}
+assert.equal(visited.size,24)
+for(const [k,lens] of [['triggers','spring'],['bumper','switch']]){
+  pick(k);click('.question');click('#compare [data-demo]')
+  assert.equal(pose.id,'press');assert.equal(pose.lens,lens)
+  assert($('#study').hidden)
+  click('[data-lens=rear]')
+  assert.equal(inspect.readRoute(window.location.hash).lens,'rear')
+  key('b');assert.equal(pose.id,k)
+}
+console.log('Study OK — all stages, 24 lessons, paired parts, photo evidence, local notes and four press views')
+
 console.log('Interface OK — '+steps.length+' scenes, '+Object.keys(parts).length+' parts, '+photos.length+' photo links, demos, input, details, routes and playback')

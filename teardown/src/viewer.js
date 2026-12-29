@@ -323,17 +323,41 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    projected=false
    root.quaternion.premultiply(turn.setFromEuler(euler.set(dy,dx,0))).normalize()
  }
+ // The assembled pad uses +Y at the cable, +X on the player's right and +Z at the key legends.
+ // Keep the thumb layout and PCB legends level. The shoulders are read from above, like the trial view.
+ function partPose(k){
+   switch(k){
+     case 'face':return view(.08,-.25,1)
+     case 'back':return view(0,-.27,1)
+     case 'main':case 'key':return view(0,-.115,1)
+     case 'abxy':case 'dpad':case 'menu':case 'home':return view(0,-.23,1)
+     case 'caps':case 'sticks':return view(.08,-.61,1)
+     case 'rings':return view(0,-.32,1)
+     case 'rubberAB':case 'rubberD':case 'rubberM':return view(0,-.39,1)
+     case 'beam':return view(0,-.42,-1)
+     case 'bumper':case 'triggers':return view(0,1,.48,V(0,0,-1))
+     case 'big':case 'small':{
+       const q=view(0,-.46,-1)
+       // The grip axes lean in opposite directions. Level each motor only on its own.
+       return linked?q:q.multiply(spin(0,0,k==='big'?.18:-.18))
+     }
+     case 'ffc':return linked?view(.22,-.25,-1):view(1,.32,-.78)
+     case 'screws':case 'beamScrews':case 'keyBolts':case 'mainBolts':
+       return view(0,linked?-.24:-.67,-1)
+     default:return Q()
+   }
+ }
  function orientation(){
-   if(closeHead)return view(.24,-.19,-1)
-   if(id==='press')return lens==='spring'?view(.97,.26,-1,V(0,-1,0)):
-     lens==='switch'?view(.14,.69,-1,V(0,-1,0)):view(.16,1,-.48,V(0,0,-1))
+   if(closeHead)return view(0,-.15,-1)
+   if(id==='press')return lens==='spring'?view(.52,.33,-1):
+     lens==='switch'?view(0,.66,-1):lens==='rear'?view(0,.90,-1):partPose('triggers')
    if(id==='stick')return view(.02,-.08,1)
-   if(id==='back')return view(.2,-.39,1)
    if(id==='joint')return view(.74,1,.17,V(0,0,1))
-   if(id)return ['beam','screws','keyBolts','beamScrews','mainBolts','triggers','bumper','big','small','ffc'].includes(id)?view(.28,-.42,-1):view(.32,-.42,1)
+   if(id)return partPose(id)
    if(step===10)return spin(0,0,w/h>1.17?-1.31:-.23).multiply(view(.31,-1,.645,V(0,0,1)))
    if(!step)return spin(0,0,.052).multiply(view(.27,-.36,1))
-   if(step===6)return view(.25,-.52,1)
+   if(step===6)return view(.06,-.40,1)
+   if(step===2)return view(0,-.32,-1)
    return view(step===1?.42:.19,-.45,-1)
  }
  function arrange(stage,t){
@@ -527,10 +551,16 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    pins.classList.remove('off')
  }
 
- let fullRes=1,quality=1,slow=0
+ let fullRes=1,quality=1,slow=0,resizeBuffer=false
  function draw(now){
    frame=0
    if(w<=1||h<=1)return
+   // A ResizeObserver can fire just after draw. Resize the WebGL buffer
+   // together with the next render so a cleared canvas never gets painted.
+   if(resizeBuffer){
+     renderer.setPixelRatio(fullRes);renderer.setSize(w,h,false)
+     resizeBuffer=false
+   }
    updateLights(now)
    // A reflection never moves the camera, screen-space pins or meshes.
    if(!layoutNeeded){
@@ -592,9 +622,18 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    clearHover()
    w=width;h=height
    quality=1;fullRes=Math.min(window.devicePixelRatio||1,1.65,Math.sqrt(1600000/(w*h)))
-   renderer.setPixelRatio(fullRes);renderer.setSize(w,h,false)
+   resizeBuffer=true
    if(seen){
-     finish();arrange(step,amount);refit();wake()
+     if(anim){
+       // The toolbar changes the plot height on step 0 → 1. Reframe the
+       // destination without completing or restarting the extraction.
+       const {stage,to,b}=anim
+       arrange(stage,to)
+       b.s=fit(b.q);b.origin.copy(boundsCenter)
+     }else{
+       arrange(step,amount);refit()
+     }
+     wake()
    }
  }
  resize();new ResizeObserver(resize).observe(el)

@@ -3,24 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f7f8f5">
+<meta name="theme-color" content="#101f1c">
 <link rel="icon" type="image/svg+xml" href="./favicon.svg">
-<title>8BitDo Ultimate C · 手柄拆解实验室</title>
-<meta name="description" content="旋转查看 8BitDo Ultimate C 手柄，跟随 10 步拆解对照 24 张实拍图，探索三维爆炸图，独立试按左右扳机和肩键。">
-<meta property="og:title" content="8BitDo Ultimate C · 手柄拆解实验室">
-<meta property="og:description" content="从整机到爆炸图，对照 24 张实拍图，试按左右扳机和肩键。">
+<title>拆解学习与实践 · 8BitDo Ultimate C</title>
+<meta name="description" content="拆解一只 8BitDo Ultimate C 手柄，结合 24 组零件、实拍与机械互动，学习装配、布局、手感和反馈设计。">
+<meta property="og:title" content="拆解学习与实践 · 8BitDo Ultimate C">
+<meta property="og:description" content="从开壳到试按，跟随 10 步拆解，用 24 组零件学习工业设计。">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="zh_CN">
 <meta property="og:image" content="https://raw.githubusercontent.com/AlanQi1/8bitdo_controller/main/public/assets/teardown/share.jpg">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="8BitDo Ultimate C 手柄拆解实验室与手柄三维模型">
+<meta property="og:image:alt" content="8BitDo Ultimate C 手柄三维拆解">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="8BitDo Ultimate C · 手柄拆解实验室">
-<meta name="twitter:description" content="从整机到爆炸图，对照 24 张实拍图，试按左右扳机和肩键。">
+<meta name="twitter:title" content="拆解学习与实践 · 8BitDo Ultimate C">
+<meta name="twitter:description" content="从开壳到试按，跟随 10 步拆解，用 24 组零件学习工业设计。">
 <meta name="twitter:image" content="https://raw.githubusercontent.com/AlanQi1/8bitdo_controller/main/public/assets/teardown/share.jpg">
-<meta name="twitter:image:alt" content="8BitDo Ultimate C 手柄拆解实验室与手柄三维模型">
+<meta name="twitter:image:alt" content="8BitDo Ultimate C 手柄三维拆解">
 <style>/*STYLE*/</style>
 </head>
 <body>
@@ -32,7 +32,7 @@
    <circle cx="41.2" cy="9.5" r="2.55" fill="#ffd04c"/><circle cx="35.7" cy="15" r="2.55" fill="#6bb5ff"/>
    <circle cx="46.7" cy="15" r="2.55" fill="#ff776c"/><circle cx="41.2" cy="20.5" r="2.55" fill="#66dc88"/>
   </svg>
-  拆解实验室
+  拆解学习与实践
  </div>
  <nav class="tabs" aria-label="展示模式">
   <button data-mode="0" aria-pressed="true"><i data-i="pad"></i>整机</button><button data-mode="1"><i data-i="layers"></i>分步拆解</button><button data-mode="2"><i data-i="explode"></i>爆炸图</button>
@@ -44,6 +44,7 @@
   <button data-demo="stick"><i data-i="stick"></i>摇杆与灯环<i data-i="next"></i></button>
  </div>
  <div class="tools">
+  <button id="book" aria-label="设计手册" aria-haspopup="dialog"><i data-i="book"></i><span>设计手册</span></button>
   <button id="photos" aria-label="实拍图集" data-tip="实拍图集"><i data-i="picture"></i></button>
   <button data-catalog aria-label="零件目录" data-tip="零件目录"><i data-i="list"></i></button>
   <button id="help" aria-label="操作指南" data-tip="操作指南"><i data-i="help"></i></button>
@@ -52,7 +53,7 @@
 </header>
 <main id="lab">
  <section id="stage" aria-label="三维手柄">
-  <div id="dial" aria-hidden="true"></div>
+  <div id="dial" aria-hidden="true"><div class="arc"></div></div>
   <div id="shade"></div>
   <div id="plot" tabindex="0" role="application" aria-label="拖动旋转，滚轮或双指缩放，聚焦后可用方向键旋转、加减号缩放"><div id="hoverName" hidden></div></div>
   <div id="loading" role="progressbar" aria-label="载入三维模型" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><div></div></div>
@@ -60,7 +61,7 @@
   <div id="pins"></div>
   <div id="sceneTools">
    <div id="lenses" hidden role="group" aria-label="观察角度">
-    <button data-lens="all">总览</button>
+    <button data-lens="all">握持</button><button data-lens="rear">背面</button>
     <button data-lens="spring" id="springs">回位簧</button>
     <button data-lens="switch">副板微动</button>
    </div>
@@ -96,6 +97,21 @@
  </section>
  <aside><div id="panel" aria-live="polite"></div>
   <article id="reading" hidden aria-labelledby="readTitle"><div><h2 id="readTitle"></h2><button id="fold" aria-label="收起细节"><i data-i="x"></i></button></div><p></p><div class="related"></div></article>
+  <article id="study" hidden aria-labelledby="studyTitle">
+   <div class="studyHead"><strong id="studyPart"></strong><button id="closeStudy" aria-label="收起设计讲解"><i data-i="x"></i></button></div>
+   <div class="folio">
+    <h2 id="studyTitle"></h2>
+    <p id="principle"></p>
+    <h3>看实物<button id="proof"><i data-i="picture"></i><span></span><i data-i="next"></i></button></h3>
+    <p id="observe"></p>
+    <h3>设计取舍</h3><p id="tradeoff"></p>
+    <h3>动手验证</h3><p id="practice"></p>
+    <div id="compare"></div>
+    <label for="memo">我的实践记录</label>
+    <textarea id="memo" maxlength="1200" rows="3" placeholder="记录你的观察、改进方案或验证结果"></textarea>
+    <div class="save"><span id="saved" role="status"></span><button data-export><i data-i="save"></i>导出笔记</button></div>
+   </div>
+  </article>
  </aside>
 </main>
 <section class="chapters" aria-label="拆解进度">
@@ -107,6 +123,15 @@
  </div>
  <div id="dots" aria-label="按实拍跳转"></div>
 </section>
+<dialog id="handbook" aria-labelledby="bookTitle">
+ <div class="modalHead"><h2 id="bookTitle">设计手册</h2><button data-close aria-label="关闭"><i data-i="x"></i></button></div>
+ <div class="volume">
+  <div role="group" id="subjects" aria-label="按设计主题查看"></div>
+  <h3 id="prompt"></h3><p id="method"></p>
+  <div id="lessons"></div>
+  <div class="save"><span id="stats"></span><button data-export><i data-i="save"></i>导出笔记</button></div>
+ </div>
+</dialog>
 <dialog id="catalog"><div class="modalHead"><h2>零件目录</h2><button data-close aria-label="关闭"><i data-i="x"></i></button></div><p>点选查看 · 编号对应爆炸图</p><div class="entries"></div></dialog>
 <dialog id="gallery">
  <div class="modalHead"><h2>实拍图集</h2><div id="picNum"></div><button data-close aria-label="关闭"><i data-i="x"></i></button></div>
@@ -131,7 +156,7 @@
    <div><kbd>WASD</kbd>左摇杆</div><div><kbd>IJKL</kbd>右摇杆</div>
   </div>
   <div class="padState"><i data-i="pad"></i><span>支持键盘和标准手柄</span></div>
-  <small>按实拍比例重建 · 仅供结构展示</small>
+  <small>点选零件看设计讲解，在设计手册中按主题回顾。笔记保存在本浏览器，可导出为 Markdown 文件。<br>模型按照片比例重建，设计分析为教学推演。</small>
  </div>
 </dialog>
 <script>/*SCRIPT*/</script>

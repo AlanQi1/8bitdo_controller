@@ -12,7 +12,7 @@ const thumbs=Array.from({length:24},(_,i)=>image('ref/thumb/'+filename(i),'thumb
 const photos=Array.from({length:24},(_,i)=>image('ref/'+filename(i),'pics',i))
 const cover=['hero','blow','sheet'].map((k,i)=>image('check/'+k+'.webp','covers',i))
 let js=(await build({entryPoints:['src/app.js'],bundle:true,write:false,minify:true,legalComments:'inline',target:['chrome105','safari16','firefox110'],format:'iife',define:{__PHOTOS__:'self.pics82',__COVER__:'self.covers82',__MESH__:'self.packed82',__THUMBS__:'self.thumbs82'}})).outputFiles[0].text
-const css=['src/style.css','src/extras.css','src/gallery.css']
+const css=['src/style.css','src/extras.css','src/gallery.css','src/field.css']
   .filter((file,i)=>i===0||fs.existsSync(file)).map(file=>fs.readFileSync(file,'utf8')).join('\n')
 const html=fs.readFileSync('src/index.html','utf8').replace('/*STYLE*/',()=>css)
 const notice=['node_modules/three/LICENSE','node_modules/three/examples/fonts/LICENSE'].map(p=>fs.readFileSync(p,'utf8')).join('\n')

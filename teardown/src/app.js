@@ -4,10 +4,13 @@ import {imageStage} from './gallery.js'
 import {bindPad} from './gamepad.js'
 import {parts,steps,captions} from './parts.js'
 import {viewer} from './viewer.js'
+import {createStudy} from './study.js'
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
 const photos=__PHOTOS__, cover=__COVER__
 const num=v=>String(v).padStart(2,'0'),act=(id,fn)=>$('#'+id).onclick=fn
 const paths={
+ book:'M12 6Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 2v14',
+ save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
  motion:'M6 19v-9a2 2 0 0 1 4 0v4-5a2 2 0 0 1 4 0v5-3a2 2 0 0 1 4 0v4-1a2 2 0 0 1 4 0v2q0 4-4 6H9l-6-6q-2-3 1-3l2 2M5 6a4 4 0 0 1 7-2',
  xray:'M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M2 12h20M7 9l5-3 5 3M7 15l5 3 5-3',
  stick:'M4 17l5-3h6l5 3v3H4zM11 15V9m2 6V9M8 6a4 4 0 1 0 8 0 4 4 0 1 0-8 0Z',
@@ -51,6 +54,8 @@ let lens='all',xray=false,linked=false,audible=false,fromPhoto=null
 let socket=false
 const axesKeys=new Set()
 const reading=$('#reading')
+const study=createStudy({$,all,icon,choose,hold,showPic,host:window})
+let pendingOpen=false,resumeStudy=false
 const photoStage=imageStage($('.galleryBody'),$('#large'),{className:'expand',swipe:d=>showPic(photo+d)})
 const sheetStage=imageStage($('.paper'),$('#sheet img'),{className:'zoomed',onZoom:z=>{
  const title=z>1?'适应窗口':'原尺寸'
@@ -68,6 +73,14 @@ const key=k=>'<kbd aria-hidden="true" class="key '+k+'">'+k.toUpperCase()+'</kbd
 const directions=[
   'Xbox 有线手柄','卸下 4 颗 T6 内梅花螺钉，松开边缘卡扣。','拔下插头，卸下两端十字螺钉。','拔下插头，取出左右马达。','松开插座，抽出蓝尾排线。','卸下 2 颗十字螺钉，连同摇杆抬起。','沿轴拔出杆帽，分开导光圈。','揭开胶垫，取出两组按键。','卸下 3 颗十字螺钉，抬起副板。','取出胶垫、功能键和透光件。','24 组零件'
 ]
+const wordmark=`<svg class="wordmark" aria-hidden="true" viewBox="0 0 582 88" fill="currentColor"><g transform="translate(13,2) skewX(-8)">
+<path d="M1 1h19v49q0 17 15.5 17T51 50V1h19v49q0 34-35 34T1 50Z"/>
+<path d="M78 1h18v81H78zM109 6h18v15h17v14h-17v24q0 8 8 8h9v15h-14q-21 0-21-20V35h-8V21h8zM151 21h18v61h-18zM151 0h18v14h-18z"/>
+<path d="M178 21h17v7q6-9 18-9 14 0 19 10 7-10 20-10 22 0 22 24v39h-18V46q0-12-10-12t-11 12v36h-18V46q0-12-10-12-11 0-11 12v36h-18Z"/>
+<path fill-rule="evenodd" d="M324 21h18v61h-18v-6q-5 8-16 8-28 0-28-33 0-32 28-32 11 0 16 8Zm-13 13q-13 0-13 17.5T311 69q14 0 14-17.5T311 34Z"/>
+<path d="M355 6h18v15h17v14h-17v24q0 8 8 8h9v15h-14q-21 0-21-20V35h-8V21h8Z"/>
+<path fill-rule="evenodd" d="M455 57h-43q1 13 14 13 8 0 11-6h18q-5 20-30 20-31 0-31-33 0-32 31-32 31 0 30 33Zm-43-12h26q-1-12-13-12t-13 12Z"/>
+<path d="M563 30h-20q-3-13-18-13-21 0-21 25t21 25q15 0 18-14h20q-4 31-39 31-41 0-41-42t41-42q34 0 39 30Z"/></g></svg>`
 const titles=['Ultimate C','打开后壳','取下扳机总成','取出马达','分离排线','提起主板','取下杆帽','分离按键','拆下副板','取出功能键','结构爆炸图']
 const notes={
  face:'固定摇杆与按键。',caps:'包胶凹面，侧壁防滑。',rings:'引导摇杆周围的灯光。',abxy:'底部定位脚限制转动。',dpad:'绕中心支点按压。',home:'透光套位于导航键下方。',menu:'按压中央副板的触点。',rubberAB:'按下后接通碳膜触点。',rubberD:'把压力传到金属弹片。',rubberM:'为功能键提供回弹。',key:'连接功能键和肩键。',keyBolts:'3 颗十字螺钉固定副板。',ffc:'连接主板和按键副板。',sticks:'双轴摇杆固定在主板上。',main:'集成主控、摇杆和按键触点。',mainBolts:'2 颗十字螺钉固定主板下沿。',big:'偏心块带 6 层配重片。',small:'偏心块带 4 层配重片。',bumper:'连杆触发副板上的微动开关。',triggers:'扳机绕支架转动，霍尔元件感应磁臂位移。',beam:'3 颗深色十字螺钉随支架移出。',beamScrews:'2 颗银色十字螺钉固定横梁。',back:'内侧可见纵筋、连筋与扣座。',screws:'4 颗 T6 内梅花螺钉。',joint:'拖动滑杆，观察卡舌回弹。',press:'按住模型或下方按键，松开回位。',stick:'拖动左右摇杆，松手回中。'
@@ -201,6 +214,7 @@ function readDetails(open){
  reading.hidden=!open
  $('[data-read]')?.setAttribute('aria-expanded',open)
  if(!open)return
+ study.close()
  hold()
  $('#readTitle').textContent=id?parts[id].name:steps[step][0]
  $('#reading p').textContent=id?parts[id].info:steps[step][1]
@@ -209,7 +223,7 @@ function readDetails(open){
 }
 function syncLens(){
  all('[data-lens]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lens===lens))
- if(id==='press')$('#panel .copy p').textContent=lens==='spring'?'一脚抵住横梁，一脚随扳机转动。':lens==='switch'?'按 LB 或 RB，观察胶垫推动柱塞。':notes.press
+ if(id==='press')$('#panel .copy p').textContent=lens==='spring'?'一脚抵住横梁，一脚随扳机转动。':lens==='switch'?'按 LB 或 RB，观察胶垫推动柱塞。':lens==='rear'?'从背面观察扳机转动和肩键行程。':notes.press
 }
 function remember(replace=false){
  if(!window.history)return
@@ -219,6 +233,7 @@ function remember(replace=false){
  catch{if(window.location.hash!==hash)window.location.hash=hash}
 }
 function loadRoute(){
+ pendingOpen=false
  if(!window.location?.hash&& !window.history)return
  const r=readRoute(window.location.hash)
  hold();menu(false)
@@ -231,6 +246,7 @@ function clearMode(){
  covered=false;linked=false;xray=false;lens='all';fromPhoto=null;preferred=null;socket=false
 }
 function update(write=true){
+ study.close()
  const close=demo(id),press=id==='press',full=!id&&step===10,hero=!id&&!step,d=parts[id]
  clearKeys()
  all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',!close&&mode===+b.dataset.mode))
@@ -259,6 +275,7 @@ function update(write=true){
  $('#spacing').max=close?100:115
  $('#spacing').value=press?0:close?100:spreadLevel;syncGap()
  lab.dataset.scene=hero?'hero':full?'exploded':close?id:id?'detail':'step'
+ lab.dataset.tone=['caps','triggers','beam','bumper','rubberAB','rubberD','rubberM','abxy','dpad','menu','sticks'].includes(id)||(!id&&[2,3,6,7,9,10].includes(step))?'lift':'base'
  const tag=id==='stick'?'灯光效果示意':press?'回位簧 · 据同系列推定':close?'卡扣示意':id?'零件 '+num(d.n)+' / 24':hero?'8BitDo':full?'Ultimate C':'步骤 '+num(step)+' / 10'
  const name=id==='stick'?'摇杆与灯环':press?'扳机与肩键':close?'边缘卡扣':id?d.name:titles[step]
  const info=id?notes[id]:directions[step]
@@ -271,25 +288,35 @@ function update(write=true){
    (!id&&step===6||['caps','rings','sticks'].includes(id))?'<button class="secondary clip" data-demo="stick">试摇杆</button>':
    (!id&&step===2||id==='triggers'||id==='bumper')?'<button class="secondary clip" data-press>试按四键</button>':
    ((!id&&step===1||id==='back'||id==='face')?'<button class="secondary clip" data-joint>卡扣示意</button>':'')
- panel.innerHTML='<div class="copy"><div class="heading"><h1>'+name+'</h1></div><p>'+info+line+'</p><div class="meta"><span>'+tag+'</span>'+(close?'':'<button data-read aria-expanded="false" aria-controls="reading">'+buttonIcon('info')+'结构细节</button>')+'</div></div>'+media+'<div class="actions">'+action+extra+'</div>'
+ const lesson=close?'':study.prompt(step,id)
+ const meta='<div class="meta"><span>'+tag+'</span>'+(close?'':'<button data-read aria-expanded="false" aria-controls="reading">'+buttonIcon('info')+'结构细节</button>')+'</div>'
+ panel.innerHTML='<div class="copy"><div class="heading"><h1>'+(hero?'<span class="sr">'+name+'</span>'+wordmark:name)+'</h1></div><p>'+info+line+'</p>'+meta+'</div>'+media+lesson+'<div class="actions">'+action+extra+'</div>'
+ lab.style.setProperty?.('--position',(step*24)+'deg')
  syncLens();renderPhoto()
  if(view){view.pose({step,id,labels,lens,covered,xray,linked,socket});if(preferred)view.preset(preferred)}
  if(write)remember()
 }
 function go(n,auto=false){
+ pendingOpen=!view&&n===1&&!step&&!id
  if(!auto)pause()
  setOrbit(false)
  id=null;originPart=null;clearMode()
  step=Math.min(10,Math.max(0,n));mode=step===10?2:step?1:0
  spreadLevel=100;update()
 }
-function choose(k){
+function choose(k,focus){
+ pendingOpen=false
  hold()
+ const restore=!k&&demo(id)&&originPart&&resumeStudy
+ resumeStudy=demo(k)&&study.active()
  if(demo(k))originPart=parts[id]?id:null
  else if(!k&&demo(id))k=originPart
  clearMode()
  if(catalog.open)catalog.close()
- id=k;preferred=null;update()
+ id=k;preferred=null
+ if(k==='press'&&['switch','spring','rear'].includes(focus))lens=focus
+ update()
+ if(restore)study.open(k)
 }
 function playIcon(){
  $('#play').innerHTML=buttonIcon(playing?'pause':'play')
@@ -332,11 +359,12 @@ document.addEventListener('click',e=>{
  if(!e.target.closest('#reading')&&(!b||!('read'in b.dataset)))readDetails(false)
  if(!b)return
  const a=b.dataset
+ study.click(b,id)
  if('read'in a)readDetails(reading.hidden)
  if(a.related)choose(a.related)
  if(a.demo){
    if(b.closest('#demos')){id=null;step=demos[a.demo];mode=1}
-   choose(a.demo)
+   choose(a.demo,a.focus)
  }
  if(a.axis){selected=a.axis;sliderState()}
  if(a.lens){hold();lens=a.lens==='spring'&&lens==='spring'?'all':a.lens;fromPhoto=null;syncLens();renderPhoto();view?.inspect(lens);remember()}
@@ -365,6 +393,7 @@ act('prev',()=>go(step-1));act('next',()=>go(step+1))
 act('speed',()=>{speed=speed===1?1.5:speed===1.5?2:speed===2?.5:1;$('#speed').textContent=speed+'×';schedule()})
 act('play',toggle);act('photos',()=>showPic(currentPhoto()))
 act('lastPic',()=>showPic(photo-1));act('nextPic',()=>showPic(photo+1));act('toModel',()=>{
+ pendingOpen=false
  const dest=photoTarget(photo)
  gallery.close();hold();clearMode()
  step=dest.step;id=dest.id;preferred=dest.view;fromPhoto=photo;originPart=null
@@ -433,6 +462,7 @@ function input(k){
    }else if(k==='a'&&$('#sheet').open)$('#printview').click()
    return
  }
+ if(study.active()&&k==='b'){study.close(true);return}
  if(k==='a')primary()
  if(k==='b')id?choose(null):step?go(step-1):reset()
  if(k==='x')showPic(currentPhoto())
@@ -449,6 +479,8 @@ function steer(k){
 document.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
  const k=e.key.toLowerCase()
+ if(k==='escape'&&study.active()&&!$('dialog[open]')){study.close(true);return}
+ if(e.target.matches('textarea'))return
  if(k==='escape'&&!$('#demos').hidden){menu(false);$('#mechanics').focus();return}
  if(k==='escape'&&!reading.hidden){readDetails(false);return}
  const modal=$('dialog[open]')
@@ -501,6 +533,10 @@ async function init(){
        meter.setAttribute('aria-valuenow',Math.round(f*100))
        $('#loading div').style.transform='scaleX('+f+')'
     }})
+    // An early click should still travel from the controller to the open shell.
+    // A direct link to step 1 should land on that step instead.
+    if(pendingOpen&&step===1&&!id)view.pose({step:0,id:null,labels})
+    pendingOpen=false
     view.pose({step,id,labels,lens,covered,xray,linked,socket});view.orbit(orbit)
     if(id==='press')for(const k in travel)if(travel[k])view.press(k,travel[k],true)
     if(preferred)view.preset(preferred)

@@ -39,7 +39,7 @@ export function readRoute(hash){
  const step=p.has('step')?n:demos[id]??parts[id]?.step??n
  return {step,id,photo:Number.isInteger(photo)&&photo>=1&&photo<=24&&target.step===step&&target.id===id?photo:null,
     socket:fasteners.includes(id)&&p.get('socket')==='1'&&p.get('fit')!=='1',
-    lens:id==='press'&&['spring','switch'].includes(p.get('lens'))?p.get('lens'):'all',
+    lens:id==='press'&&['spring','switch','rear'].includes(p.get('lens'))?p.get('lens'):'all',
     cover:id==='press'&&p.get('cover')==='1',
     xray:!id&&!n&&p.get('xray')==='1',context:!!parts[id]&&p.get('fit')==='1',
     preset:['front','back','top'].includes(p.get('side'))&&!demos[id]?p.get('side'):null}

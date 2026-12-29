@@ -50,7 +50,7 @@ if (!checkout) {
   // Never mirror the workspace, raw reference material or generated check files.
   const sources = new Set(['index.html', 'style.css', 'app.js', 'webmesh.mjs', 'export.mjs',
     'favicon.svg', 'favicon.ico', 'share.jpg'])
-  for (const file of ['extras.css', 'gallery.css']) {
+  for (const file of ['extras.css', 'gallery.css', 'field.css']) {
     if (fs.existsSync(path.join(here, 'src', file))) sources.add(file)
   }
   for (const file of sources) {
