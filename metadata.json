@@ -1,0 +1,6 @@
+{
+  "name": "8BitDo Ultimate C · 手柄拆解实验室",
+  "description": "8BitDo Ultimate C 游戏手柄交互式三维拆解实验室，支持整机展示、分步拆解、爆炸图、零件目录、实拍图集对照与标准手柄操作。",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
