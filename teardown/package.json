@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node build.cjs",
     "export": "node src/export.mjs",
-    "test": "node check/smoke.cjs && node check/smoke.cjs --still && node check/pad-test.mjs && node check/interface-test.mjs && node check/bumper-motion.mjs && node check/bumper-motion.mjs --packed && node check/trigger-fit.mjs --strict"
+    "test": "node check/smoke.cjs && node check/smoke.cjs --still && node check/decode-test.mjs && node check/gallery-test.mjs && node check/pad-test.mjs && node check/interface-test.mjs && node check/stick-test.mjs && node check/stick-test.mjs --packed && node check/screw-test.mjs && node check/screw-test.mjs --packed && node check/bumper-motion.mjs && node check/bumper-motion.mjs --packed && node check/trigger-fit.mjs --strict"
   },
   "type": "module"
 }

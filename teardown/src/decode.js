@@ -22,17 +22,46 @@ function bounds(b) {
   return new Box3(new Vector3().fromArray(b), new Vector3().fromArray(b, 3))
 }
 
-// Reconstitute Three.js geometry without running any modelling or tessellation code.
-export async function decode(source) {
-  let compressed
-  if (typeof source === 'string') {
-    compressed = readBase64(source)
-  } else {
-    const response = await fetch(source.url)
-    if (!response.ok) throw new Error('82CF model request failed: ' + response.status)
-    compressed = new Uint8Array(await response.arrayBuffer())
+async function download(source, onProgress) {
+  const response = await fetch(source.url)
+  if (!response.ok) throw new Error('82CF model request failed: ' + response.status)
+  if (!response.body?.getReader) return new Uint8Array(await response.arrayBuffer())
+  // A proxy may compress the response again or omit the Content-Length header.
+  const headers = response.headers
+  const size = (!headers?.get('content-encoding') && Number(headers?.get('content-length'))) || source.bytes
+  const reader = response.body.getReader()
+  let data = new Uint8Array(source.bytes || 0)
+  let offset = 0, last = 0
+  try {
+    while (true) {
+      const {value, done} = await reader.read()
+      if (done) break
+      const end = offset + value.byteLength
+      if (end > data.length) {
+        const buffer = new Uint8Array(Math.max(end, data.length * 2))
+        buffer.set(data)
+        data = buffer
+      }
+      data.set(value, offset)
+      offset = end
+      if (size > 0) {
+        const f = Math.min(.799, .8 * offset / size)
+        if (f - last >= .002) onProgress(last = f)
+      }
+    }
+  } finally {
+    reader.releaseLock()
   }
+  return data.subarray(0, offset)
+}
+
+// Reconstitute Three.js geometry without running any modelling or tessellation code.
+export async function decode(source, onProgress = () => {}) {
+  onProgress(0)
+  const compressed = typeof source === 'string' ? readBase64(source) : await download(source, onProgress)
+  onProgress(.8)
   const bytes = await inflate(compressed)
+  onProgress(.9)
   const length = new DataView(bytes.buffer, bytes.byteOffset).getUint32(0, true)
   const meta = JSON.parse(new TextDecoder().decode(bytes.subarray(4, 4 + length)))
   if (meta.version !== 1 && meta.version !== 2) throw new Error('Unsupported 82CF mesh format')
@@ -97,5 +126,6 @@ export async function decode(source) {
     }
   }
   if (cursor !== bytes.length) throw new Error('Incomplete 82CF mesh')
+  onProgress(1)
   return { root, groups }
 }

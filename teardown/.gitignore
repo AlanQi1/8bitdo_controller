@@ -10,3 +10,7 @@
 !/check/mesh-contacts.mjs
 !/check/bumper-motion.mjs
 !/check/clearance-test.mjs
+!/check/decode-test.mjs
+!/check/screw-test.mjs
+!/check/stick-test.mjs
+!/check/gallery-test.mjs

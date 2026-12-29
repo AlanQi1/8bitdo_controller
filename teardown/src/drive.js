@@ -1,4 +1,5 @@
 import {shoulder} from './shoulder.js';
+import {screw} from './screw.js';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -486,21 +487,7 @@ export function addDrive(part) {
   screws.forEach(([x,y,z],i)=>{
     unit(i<2?'beamScrews':'beam',i<2?'横梁耳螺钉':'横梁内部螺钉',p=>{
       const m=i<2?steel:blackSteel, L=i<2?7.41:7.76;
-      const pin=place(p,new T.Group(),x,y,z,HALF);
-      revolve(pin,m,0,0,0,[[0,-1.31],[1.14,-1.31],[1.68,-1.17],[1.91,-.96],
-        [1.98,-.74],[1.98,-.14],[1.85,0],[.86,0],[.86,L-.66],[.31,L],[0,L]],24);
-      const cross=path([[-.29,-1.11],[.29,-1.11],[.29,-.38],[.38,-.29],[1.11,-.29],
-        [1.11,.29],[.38,.29],[.29,.38],[.29,1.11],[-.29,1.11],[-.29,.38],
-        [-.38,.29],[-1.11,.29],[-1.11,-.29],[-.38,-.29],[-.29,-.38]]);
-      const crown=place(pin,new T.Group(),0,0,0,-HALF,0,.39*i);
-      prism(crown,dark,cross,-1.33,.07);
-      const points=[];
-      const n=Math.floor((L-1.13)*12);
-      for(let k=0;k<=n;k++) {
-        const t=k*TAU/10;
-        points.push([.963*Math.cos(t),.48+k/12,.963*Math.sin(t)]);
-      }
-      wire(pin,m,.185,points,n,4);
+      screw(p,m,dark,x,y,z-.01,L,1.98,.39*i);
     });
   });
 }

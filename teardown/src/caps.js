@@ -332,7 +332,8 @@ function membranes(part,m) {
   round.quadraticCurveTo(9.72,-9.91,7.51,-13.65);
   round.bezierCurveTo(6.96,-14.81,-8.81,-14.71,-13.76,-14.51);
   round.quadraticCurveTo(-16.58,-14.18,-16.59,-11.5).closePath();
-  for(const [x,y] of [[-14,-11.5],[8.5,13],[0,0]]) hole(round,x,y,1.72);
+  hole(round,-14,-9.5,2.22); // clearance around the left MAIN screw boss
+  for(const [x,y] of [[8.5,13],[0,0]]) hole(round,x,y,1.72);
   for(const [x,y] of crossPoints(8.6)) {
     hole(round,x,y,3.43);
     dome(dir,m,x,y,3.27,2.1,4.54,1.74,false);

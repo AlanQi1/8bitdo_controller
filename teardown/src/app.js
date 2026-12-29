@@ -1,3 +1,6 @@
+import {categories,photoTarget,readRoute,makeRoute,demos,mates,fasteners} from './inspect.js'
+import {mechanicalSound} from './sound.js'
+import {imageStage} from './gallery.js'
 import {bindPad} from './gamepad.js'
 import {parts,steps,captions} from './parts.js'
 import {viewer} from './viewer.js'
@@ -5,6 +8,13 @@ const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
 const photos=__PHOTOS__, cover=__COVER__
 const num=v=>String(v).padStart(2,'0'),act=(id,fn)=>$('#'+id).onclick=fn
 const paths={
+ motion:'M6 19v-9a2 2 0 0 1 4 0v4-5a2 2 0 0 1 4 0v5-3a2 2 0 0 1 4 0v4-1a2 2 0 0 1 4 0v2q0 4-4 6H9l-6-6q-2-3 1-3l2 2M5 6a4 4 0 0 1 7-2',
+ xray:'M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M2 12h20M7 9l5-3 5 3M7 15l5 3 5-3',
+ stick:'M4 17l5-3h6l5 3v3H4zM11 15V9m2 6V9M8 6a4 4 0 1 0 8 0 4 4 0 1 0-8 0Z',
+ cube:'m12 2 9 5v10l-9 5-9-5V7l9-5Zm-9 5 9 5 9-5m-9 5v10',
+ info:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M12 11v5m0-9v.2',
+ sound:'M3 9h4l5-4v14l-5-4H3zM16 9q3 3 0 6M19 5q6 7 0 14',
+ muted:'M3 9h4l5-4v14l-5-4H3zM16 10l5 5m0-5-5 5',
  pad:'M8 5h8q4 0 5 5l1.5 7c.5 3-2 4-4 2l-3-3h-7l-3 3c-2 2-4.5 1-4-2L3 10q1-5 5-5ZM5.5 11h4M7.5 9v4M15 12h.4m2-2h.4',
  help:'M22 12a10 10 0 1 0-20 0 10 10 0 1 0 20 0M9 9a3 3 0 1 1 4.6 2.5Q12 12.4 12 14m0 3v.2',
  cursor:'m4 3 6 17 2.8-7L20 10 4 3Zm9 10 7 7',
@@ -35,26 +45,37 @@ const short=['整机','后壳','扳机','马达','排线','主板','摇杆','按
 const modes=['整机','拆解步骤','爆炸图']
 const lab=$('#lab')
 let spreadLevel=100,originPart=null,preferred=null,covered=false
-const demo=k=>k==='joint'||k==='press'
+const demo=k=>Object.hasOwn(demos,k)
+const sound=mechanicalSound()
+let lens='all',xray=false,linked=false,audible=false,fromPhoto=null
+let socket=false
+const axesKeys=new Set()
+const reading=$('#reading')
+const photoStage=imageStage($('.galleryBody'),$('#large'),{className:'expand',swipe:d=>showPic(photo+d)})
+const sheetStage=imageStage($('.paper'),$('#sheet img'),{className:'zoomed',onZoom:z=>{
+ const title=z>1?'适应窗口':'原尺寸'
+ $('#printview').innerHTML=icon(z>1?'minus':'plus')
+ $('#printview').setAttribute('aria-label',title);$('#printview').title=title
+}})
 const controls=Object.fromEntries(all('[data-testkey]').map(el=>[el.dataset.testkey,el]))
 const shortcuts={q:'lt',w:'lb',o:'rb',p:'rt'}
 const sources=new Map(), releases=new Map()
 const travel={lt:0,lb:0,rb:0,rt:0}
 let selected='lt'
-let showSprings=false
-const currentPhoto=()=>demo(id)?(id==='press'&&covered?2:3):id?parts[id].photo:step===0&&preferred==='back'?2:steps[step][2]
+
+const currentPhoto=()=>fromPhoto??(id==='stick'?7:demo(id)?(id==='press'&&covered?2:lens==='switch'?16:3):id?parts[id].photo:step===0&&preferred==='back'?2:steps[step][2])
 const key=k=>'<kbd aria-hidden="true" class="key '+k+'">'+k.toUpperCase()+'</kbd>'
 const directions=[
-  'Xbox 有线手柄','卸下 4 颗螺钉，松开边缘卡扣。','拔下插头，卸下两端螺钉。','拔下插头，取出左右马达。','松开插座，抽出蓝尾排线。','卸下 2 颗螺钉，连同摇杆抬起。','沿轴拔出杆帽，分开导光圈。','揭开胶垫，取出两组按键。','卸下 3 颗螺钉，抬起副板。','取出胶垫、功能键和透光件。','24 组零件'
+  'Xbox 有线手柄','卸下 4 颗 T6 内梅花螺钉，松开边缘卡扣。','拔下插头，卸下两端十字螺钉。','拔下插头，取出左右马达。','松开插座，抽出蓝尾排线。','卸下 2 颗十字螺钉，连同摇杆抬起。','沿轴拔出杆帽，分开导光圈。','揭开胶垫，取出两组按键。','卸下 3 颗十字螺钉，抬起副板。','取出胶垫、功能键和透光件。','24 组零件'
 ]
 const titles=['Ultimate C','打开后壳','取下扳机总成','取出马达','分离排线','提起主板','取下杆帽','分离按键','拆下副板','取出功能键','结构爆炸图']
 const notes={
- face:'固定摇杆与按键。',caps:'包胶凹面，侧壁防滑。',rings:'引导摇杆周围的灯光。',abxy:'底部定位脚限制转动。',dpad:'绕中心支点按压。',home:'透光套位于导航键下方。',menu:'按压中央副板的触点。',rubberAB:'按下后接通碳膜触点。',rubberD:'把压力传到金属弹片。',rubberM:'为功能键提供回弹。',key:'连接功能键和肩键。',keyBolts:'固定副板的 3 个安装点。',ffc:'连接主板和按键副板。',sticks:'双轴摇杆固定在主板上。',main:'集成主控、摇杆和按键触点。',mainBolts:'固定主板下沿。',big:'偏心块带 6 层配重片。',small:'偏心块带 4 层配重片。',bumper:'连杆触发副板上的微动开关。',triggers:'扳机绕支架转动，霍尔元件感应磁臂位移。',beam:'三枚深色螺钉随支架移出。',beamScrews:'两枚银色螺钉固定横梁。',back:'内侧可见纵筋、连筋与扣座。',screws:'分布在扳机内侧与握把末端。',joint:'拖动滑杆，观察卡舌回弹。',press:'按住试按，松开回位。'
+ face:'固定摇杆与按键。',caps:'包胶凹面，侧壁防滑。',rings:'引导摇杆周围的灯光。',abxy:'底部定位脚限制转动。',dpad:'绕中心支点按压。',home:'透光套位于导航键下方。',menu:'按压中央副板的触点。',rubberAB:'按下后接通碳膜触点。',rubberD:'把压力传到金属弹片。',rubberM:'为功能键提供回弹。',key:'连接功能键和肩键。',keyBolts:'3 颗十字螺钉固定副板。',ffc:'连接主板和按键副板。',sticks:'双轴摇杆固定在主板上。',main:'集成主控、摇杆和按键触点。',mainBolts:'2 颗十字螺钉固定主板下沿。',big:'偏心块带 6 层配重片。',small:'偏心块带 4 层配重片。',bumper:'连杆触发副板上的微动开关。',triggers:'扳机绕支架转动，霍尔元件感应磁臂位移。',beam:'3 颗深色十字螺钉随支架移出。',beamScrews:'2 颗银色十字螺钉固定横梁。',back:'内侧可见纵筋、连筋与扣座。',screws:'4 颗 T6 内梅花螺钉。',joint:'拖动滑杆，观察卡舌回弹。',press:'按住模型或下方按键，松开回位。',stick:'拖动左右摇杆，松手回中。'
 }
 const buttonIcon=i=>'<i>'+icon(i)+'</i>'
-const tiles=(s,i)=>'<button data-step="'+i+'" title="跳到'+steps[i][0]+'" aria-label="'+steps[i][0]+'"><div><img src="'+thumbs[steps[i][2]-1]+'" alt=""><i aria-hidden="true"></i></div><span><b>'+num(i)+'</b>'+s+'</span></button>'
+const tiles=(s,i)=>'<button data-step="'+i+'" title="跳到'+steps[i][0]+([1,2,6].includes(i)?' · 可互动':'')+'" aria-label="'+steps[i][0]+'"><div><img src="'+thumbs[steps[i][2]-1]+'" alt="">'+([1,2,6].includes(i)?'<strong class="playable" aria-label="可互动">'+icon(i===6?'stick':'motion')+'</strong>':'')+'<i aria-hidden="true"></i></div><span><b>'+num(i)+'</b>'+s+'</span></button>'
 $('#dots').innerHTML=short.map(tiles).join('')
-$('.entries').innerHTML=ids.map(k=>'<button data-part="'+k+'"><em>'+num(parts[k].n)+'</em>'+parts[k].name+buttonIcon('next')+'</button>').join('')
+$('.entries').innerHTML=categories.map(([name,items])=>'<details open><summary>'+name+buttonIcon('next')+'</summary>'+items.split(' ').map(k=>'<button data-part="'+k+'"><em>'+num(parts[k].n)+'</em>'+parts[k].name+'<small>步骤 '+num(parts[k].step)+'</small>'+buttonIcon('next')+'</button>').join('')+'</details>').join('')
 const chapters=all('[data-step]')
 // Let a vertical mouse wheel scrub a narrow filmstrip. Trackpad swipes stay native.
 for(const strip of [$('#dots'),$('#thumbs')]){
@@ -75,6 +96,7 @@ function setOrbit(value){
 }
 function hold(){pause();setOrbit(false)}
 function sliderState(){
+ for(const b of all('[data-axis]'))b.setAttribute('aria-pressed',b.dataset.axis===selected)
  const slider=$('#spacing')
  $('#gap label').textContent=selected.toUpperCase()
  slider.setAttribute('aria-valuetext',Math.round(100*travel[selected])+'%')
@@ -117,6 +139,8 @@ function drive(k,value,token,immediate=false){
  }
 }
 function clearKeys(){
+ axesKeys.clear()
+ if(id==='stick')for(const side of [-1,1]){view?.stick(side,0,0);view?.stick(side,0,0,'keyUp')}
  for(const timer of releases.values())clearTimeout(timer)
  releases.clear();sources.clear()
  selected='lt'
@@ -147,6 +171,7 @@ window.addEventListener('blur',clearKeys)
 window.addEventListener('pagehide',clearKeys)
 function showPic(n){
  photo=(n-1+photos.length)%photos.length+1
+ photoStage.reset()
  const img=$('#large')
  img.classList.remove('expand');img.src=photos[photo-1];img.alt=captions[photo-1]
  $('#picName').textContent=captions[photo-1]
@@ -167,20 +192,66 @@ function renderPhoto(){
  box.innerHTML='<img src="'+photos[im-1]+'" alt="'+captions[im-1]+'"><span>'+key('x')+'实拍<small>'+num(im)+'</small></span><i>'+icon('full')+'</i>'
  if(!view)fallback.src=!id&&step===0&&!preferred?cover[0]:!id&&step===10?cover[1]:photos[im-1]
 }
-function update(){
+function menu(open){
+ $('#demos').hidden=!open
+ $('#mechanics').setAttribute('aria-expanded',open)
+ if(open)hold()
+}
+function readDetails(open){
+ reading.hidden=!open
+ $('[data-read]')?.setAttribute('aria-expanded',open)
+ if(!open)return
+ hold()
+ $('#readTitle').textContent=id?parts[id].name:steps[step][0]
+ $('#reading p').textContent=id?parts[id].info:steps[step][1]
+ const keys=id?mates(id):step===0?['face','back','main']:step===10?[]:ids.filter(k=>parts[k].step===step)
+ $('.related').innerHTML=keys.map(k=>'<button data-related="'+k+'"><em>'+num(parts[k].n)+'</em>'+parts[k].name+buttonIcon('next')+'</button>').join('')
+}
+function syncLens(){
+ all('[data-lens]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lens===lens))
+ if(id==='press')$('#panel .copy p').textContent=lens==='spring'?'一脚抵住横梁，一脚随扳机转动。':lens==='switch'?'按 LB 或 RB，观察胶垫推动柱塞。':notes.press
+}
+function remember(replace=false){
+ if(!window.history)return
+ const hash=makeRoute(step,id,lens,covered,xray,linked,preferred,socket,fromPhoto)
+ if(window.location.hash===hash)return
+ try{window.history[replace||playing?'replaceState':'pushState'](null,'',hash)}
+ catch{if(window.location.hash!==hash)window.location.hash=hash}
+}
+function loadRoute(){
+ if(!window.location?.hash&& !window.history)return
+ const r=readRoute(window.location.hash)
+ hold();menu(false)
+ for(const dlg of all('dialog'))if(dlg.open)dlg.close()
+ id=r.id;step=r.step;preferred=r.preset;covered=r.cover;lens=r.lens;linked=r.context;xray=r.xray
+ mode=step===10?2:step?1:0;originPart=null;fromPhoto=r.photo;socket=r.socket;spreadLevel=100
+ update(false)
+}
+function clearMode(){
+ covered=false;linked=false;xray=false;lens='all';fromPhoto=null;preferred=null;socket=false
+}
+function update(write=true){
  const close=demo(id),press=id==='press',full=!id&&step===10,hero=!id&&!step,d=parts[id]
  clearKeys()
- all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',mode===+b.dataset.mode))
+ all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',!close&&mode===+b.dataset.mode))
  chapters.forEach((b,n)=>b.setAttribute('aria-current',n===step?'step':'false'))
  focusTile(chapters[step])
  $('#prev').disabled=step===0;$('#next').disabled=step===10
  $('#count').innerHTML='<strong>'+num(step)+'</strong> / 10'
  $('#labels').hidden=!!id&&id!=='joint'
- showSprings=false
- $('#springs').hidden=!press
- $('#springs').setAttribute('aria-pressed','false')
- $('#springs span').textContent='看回位簧'
- $('#gap').hidden=!full&&!close;$('#clasp').hidden=id!=='joint';$('#tryKeys').hidden=!press
+ menu(false);readDetails(false)
+ $('#selector').hidden=!press
+ $('#lenses').hidden=!press
+ $('#sounds').hidden=!press&&id!=='joint'
+ $('#xray').hidden=!hero
+ $('#mates').hidden=!d
+ $('#socket').hidden=!fasteners.includes(id)
+ $('#socket').setAttribute('aria-pressed',socket)
+ $('#xray').setAttribute('aria-pressed',xray)
+ $('#mates').setAttribute('aria-pressed',linked)
+ $('#mechanics').setAttribute('aria-pressed',close)
+ $('#plot').setAttribute('aria-label',press?'按住扳机或肩键试按':id==='stick'?'拖动摇杆，或用 WASD 和 IJKL 移动':'拖动旋转，方向键旋转，加减号缩放，点选零件')
+ $('#gap').hidden=!(full||press||id==='joint');$('#clasp').hidden=id!=='joint';$('#tryKeys').hidden=!press
  $('.views').hidden=close||full
  $('#hint').hidden=close||full
  $('#pickHint').hidden=!!id
@@ -188,25 +259,27 @@ function update(){
  $('#spacing').max=close?100:115
  $('#spacing').value=press?0:close?100:spreadLevel;syncGap()
  lab.dataset.scene=hero?'hero':full?'exploded':close?id:id?'detail':'step'
- const tag=press?'回位簧 · 据同系列推定':close?'卡扣示意':id?'零件 '+num(d.n)+' / 24':hero?'8BitDo':full?'Ultimate C':'步骤 '+num(step)+' / 10'
- const name=press?'扳机与肩键':close?'边缘卡扣':id?d.name:titles[step]
+ const tag=id==='stick'?'灯光效果示意':press?'回位簧 · 据同系列推定':close?'卡扣示意':id?'零件 '+num(d.n)+' / 24':hero?'8BitDo':full?'Ultimate C':'步骤 '+num(step)+' / 10'
+ const name=id==='stick'?'摇杆与灯环':press?'扳机与肩键':close?'边缘卡扣':id?d.name:titles[step]
  const info=id?notes[id]:directions[step]
  const line=hero?'<span class="modelNo">82CF</span>':''
  const media='<button class="reference"></button>'
  const label=id?'返回'+(close&&originPart?parts[originPart].name:modes[mode]):hero?'开始拆解':full?'高清标注图':step===9?'全部展开':'下一步'
  const action='<button class="primary" data-do title="'+label+' · '+(id?'B':'A')+'">'+key(id?'b':'a')+'<span>'+label+'</span>'+buttonIcon(id?'return':full?'full':'arrow')+'</button>'
  const extra=full?'<button class="secondary" data-rejoin aria-label="重新装配" data-tip="重新装配">'+buttonIcon('reset')+'</button>':
-   press?'<button class="secondary clip" data-cover>装上后壳</button>':
+   press?'<button class="secondary clip" data-cover>'+(covered?'取下后壳':'装上后壳')+'</button>':
+   (!id&&step===6||['caps','rings','sticks'].includes(id))?'<button class="secondary clip" data-demo="stick">试摇杆</button>':
    (!id&&step===2||id==='triggers'||id==='bumper')?'<button class="secondary clip" data-press>试按四键</button>':
    ((!id&&step===1||id==='back'||id==='face')?'<button class="secondary clip" data-joint>卡扣示意</button>':'')
- panel.innerHTML='<div class="copy"><div class="eyebrow">'+tag+'</div><h1>'+name+'</h1><p>'+info+line+'</p></div>'+media+'<div class="actions">'+action+extra+'</div>'
- renderPhoto()
- if(view)view.pose({step,id,labels})
+ panel.innerHTML='<div class="copy"><div class="heading"><h1>'+name+'</h1></div><p>'+info+line+'</p><div class="meta"><span>'+tag+'</span>'+(close?'':'<button data-read aria-expanded="false" aria-controls="reading">'+buttonIcon('info')+'结构细节</button>')+'</div></div>'+media+'<div class="actions">'+action+extra+'</div>'
+ syncLens();renderPhoto()
+ if(view){view.pose({step,id,labels,lens,covered,xray,linked,socket});if(preferred)view.preset(preferred)}
+ if(write)remember()
 }
 function go(n,auto=false){
  if(!auto)pause()
  setOrbit(false)
- id=null;originPart=null;preferred=null
+ id=null;originPart=null;clearMode()
  step=Math.min(10,Math.max(0,n));mode=step===10?2:step?1:0
  spreadLevel=100;update()
 }
@@ -214,7 +287,7 @@ function choose(k){
  hold()
  if(demo(k))originPart=parts[id]?id:null
  else if(!k&&demo(id))k=originPart
- covered=false
+ clearMode()
  if(catalog.open)catalog.close()
  id=k;preferred=null;update()
 }
@@ -242,18 +315,31 @@ function primary(){
  if(step<10){go(step+1);return}
  hold()
  $('#printview').setAttribute('aria-label','原尺寸');$('#printview').title='原尺寸'
- $('#sheet img').classList.remove('zoomed');$('#sheet img').src=cover[2];$('#printview').innerHTML=icon('plus')
+ sheetStage.reset();$('#sheet img').src=cover[2];$('#printview').innerHTML=icon('plus')
  $('#sheet').showModal()
 }
 function showCatalog(){
  hold()
  all('.entries button').forEach(o=>o.setAttribute('aria-current',o.dataset.part===id))
+ const active=catalog.querySelector('[aria-current=true]')?.closest('details')
+ if(active)active.open=true
  catalog.showModal()
  catalog.querySelector('[aria-current=true]')?.scrollIntoView({block:'nearest'})
 }
 document.addEventListener('click',e=>{
- const b=e.target.closest('button');if(!b)return
+ const b=e.target.closest('button')
+ if(!e.target.closest('#demos')&&!e.target.closest('#mechanics'))menu(false)
+ if(!e.target.closest('#reading')&&(!b||!('read'in b.dataset)))readDetails(false)
+ if(!b)return
  const a=b.dataset
+ if('read'in a)readDetails(reading.hidden)
+ if(a.related)choose(a.related)
+ if(a.demo){
+   if(b.closest('#demos')){id=null;step=demos[a.demo];mode=1}
+   choose(a.demo)
+ }
+ if(a.axis){selected=a.axis;sliderState()}
+ if(a.lens){hold();lens=a.lens==='spring'&&lens==='spring'?'all':a.lens;fromPhoto=null;syncLens();renderPhoto();view?.inspect(lens);remember()}
  if(a.mode)go([0,step>0&&step<10?step:1,10][a.mode])
  if('joint'in a)choose('joint')
  if('press'in a)choose('press')
@@ -261,7 +347,7 @@ document.addEventListener('click',e=>{
    covered=!covered
    b.textContent=covered?'取下后壳':'装上后壳'
    view?.cover(covered)
-   renderPhoto()
+   fromPhoto=null;renderPhoto();remember()
  }
  if(a.step)go(+a.step)
  if(a.part)choose(a.part)
@@ -270,7 +356,7 @@ document.addEventListener('click',e=>{
  if('rejoin'in a)go(0)
  if('catalog'in a)showCatalog()
  if(a.view){
-   hold();preferred=a.view;view?.preset(a.view)
+   hold();preferred=a.view;view?.preset(a.view);remember()
    if(!step&&!id)renderPhoto()
  }
  if('close'in a)b.closest('dialog').close()
@@ -278,7 +364,13 @@ document.addEventListener('click',e=>{
 act('prev',()=>go(step-1));act('next',()=>go(step+1))
 act('speed',()=>{speed=speed===1?1.5:speed===1.5?2:speed===2?.5:1;$('#speed').textContent=speed+'×';schedule()})
 act('play',toggle);act('photos',()=>showPic(currentPhoto()))
-act('lastPic',()=>showPic(photo-1));act('nextPic',()=>showPic(photo+1));act('large',()=>$('#large').classList.toggle('expand'))
+act('lastPic',()=>showPic(photo-1));act('nextPic',()=>showPic(photo+1));act('toModel',()=>{
+ const dest=photoTarget(photo)
+ gallery.close();hold();clearMode()
+ step=dest.step;id=dest.id;preferred=dest.view;fromPhoto=photo;originPart=null
+ mode=step===10?2:step?1:0
+ update()
+})
 act('help',()=>{hold();manual.showModal()})
 act('full',async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{$('#full').hidden=true}})
 if(!document.fullscreenEnabled)$('#full').hidden=true
@@ -287,7 +379,7 @@ document.addEventListener('fullscreenchange',()=>{
  $('#full').innerHTML=buttonIcon(document.fullscreenElement?'fit':'full')
 })
 function reset(){
- hold();preferred=null;view?.reset()
+ hold();preferred=null;view?.reset();remember()
  if(!step&&!id)renderPhoto()
 }
 act('reset',reset);act('plus',()=>{pause();view?.zoom(1.21)});act('minus',()=>{pause();view?.zoom(1/1.21)})
@@ -297,14 +389,24 @@ function mark(){
  labels=!labels;$('#labels').setAttribute('aria-pressed',labels);view?.labels(labels)
 }
 act('labels',mark)
-act('springs',()=>{
- if(id!=='press')return
- hold()
- showSprings=!showSprings
- $('#springs').setAttribute('aria-pressed',String(showSprings))
- $('#springs span').textContent=showSprings?'隐藏透视':'看回位簧'
- $('#panel .copy p').textContent=showSprings?'一脚抵住横梁，一脚随扳机转动。':notes.press
- view?.springs(showSprings)
+act('mechanics',()=>menu($('#demos').hidden))
+act('fold',()=>readDetails(false))
+act('sounds',()=>{
+ audible=sound.enable(!audible)
+ $('#sounds').setAttribute('aria-pressed',audible)
+ tip('sounds',audible?'关闭机械音效':'开启机械音效')
+ $('#sounds').innerHTML=buttonIcon(audible?'sound':'muted')
+})
+act('xray',()=>{hold();xray=!xray;view?.inspect(xray);$('#xray').setAttribute('aria-pressed',xray);remember()})
+act('mates',()=>{
+ hold();socket=false;$('#socket').setAttribute('aria-pressed',false)
+ linked=!linked;preferred=null;view?.inspect(linked)
+ $('#mates').setAttribute('aria-pressed',linked);remember()
+})
+act('socket',()=>{
+ hold();linked=false;$('#mates').setAttribute('aria-pressed',false)
+ socket=!socket;preferred=null;view?.inspect(socket?'socket':false)
+ $('#socket').setAttribute('aria-pressed',socket);remember()
 })
 function syncGap(){
  const level=+$('#spacing').value
@@ -327,7 +429,7 @@ function input(k){
    if(k==='b'||k==='x'&&gallery.open)modal.close()
    else if(gallery.open){
      if(k==='left'||k==='right')showPic(photo+(k==='right'?1:-1))
-     if(k==='a')$('#large').classList.toggle('expand')
+     if(k==='a')photoStage.toggle()
    }else if(k==='a'&&$('#sheet').open)$('#printview').click()
    return
  }
@@ -339,10 +441,33 @@ function input(k){
  if(k==='right'&&step<10)go(step+1)
  if(k==='start')toggle()
 }
+function steer(k){
+ const v=k=>+axesKeys.has(k)
+ const left='wasd'.includes(k),held=[...axesKeys].some(a=>'wasd'.includes(a)===left)
+ view?.stick(left?-1:1,left?v('d')-v('a'):v('l')-v('j'),left?v('w')-v('s'):v('i')-v('k'),held?'keys':'keyUp')
+}
 document.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
  const k=e.key.toLowerCase()
- if(id==='press'&&!$('dialog[open]')){
+ if(k==='escape'&&!$('#demos').hidden){menu(false);$('#mechanics').focus();return}
+ if(k==='escape'&&!reading.hidden){readDetails(false);return}
+ const modal=$('dialog[open]')
+ if(id==='stick'&&!modal&&k.length===1&&'wasdijkl'.includes(k)){
+   e.preventDefault();hold();axesKeys.add(k);steer(k);return
+ }
+ if(['+','=','-','_'].includes(k)){
+   const f=k==='-'||k==='_'?1/1.2:1.2
+   if(!modal){hold();view?.zoom(f)}
+   else if(gallery.open)photoStage.adjust(f)
+   else if($('#sheet').open)sheetStage.adjust(f)
+   e.preventDefault();return
+ }
+ if(!modal&&k.startsWith('arrow')&&(e.target===$('#plot')||e.shiftKey||k==='arrowup'||k==='arrowdown')&&!e.target.matches('input')){
+   e.preventDefault();hold()
+   view?.turn(k==='arrowright'?.12:k==='arrowleft'?-.12:0,k==='arrowup'?-.12:k==='arrowdown'?.12:0)
+   return
+ }
+ if(id==='press'&&!modal){
    const action=shortcuts[k]||((e.code==='Space'||k==='enter')&&e.target.dataset?.testkey)
    if(action){
      e.preventDefault()
@@ -361,37 +486,39 @@ document.addEventListener('keydown',e=>{
  if(k==='r')reset()
 })
 document.addEventListener('keyup',e=>{
+ if(axesKeys.delete(e.key.toLowerCase()))steer(e.key.toLowerCase())
  const token='key:'+e.key.toLowerCase()
  const sample=sources.get(token)
  if(sample)drive(sample.k,0,token)
 })
-let gx
-$('#large').addEventListener('touchstart',e=>gx=e.touches[0]?.clientX,{passive:true})
-$('#large').addEventListener('touchend',e=>{const d=e.changedTouches[0].clientX-gx;if(Math.abs(d)>50&&!$('#large').classList.contains('expand'))showPic(photo-Math.sign(d))})
 all('dialog').forEach(d=>d.onclick=e=>{if(e.target===d)d.close()})
-act('printview',()=>{
- const large=$('#sheet img').classList.toggle('zoomed')
- $('#printview').innerHTML=icon(large?'minus':'plus')
- $('#printview').setAttribute('aria-label',large?'适应窗口':'原尺寸');$('#printview').title=large?'适应窗口':'原尺寸'
-})
+act('printview',()=>sheetStage.toggle())
 document.addEventListener('visibilitychange',()=>{if(document.hidden){hold();clearKeys()}})
 async function init(){
  try{
-    view=await viewer(choose,hold,surface)
-    view.pose({step,id,labels});view.orbit(orbit)
-    if(id==='press'&&covered)view.cover(true)
-    if(id==='press'&&showSprings)view.springs(true)
+    const meter=$('#loading')
+    view=await viewer(choose,hold,surface,{sound,progress:f=>{
+       meter.setAttribute('aria-valuenow',Math.round(f*100))
+       $('#loading div').style.transform='scaleX('+f+')'
+    }})
+    view.pose({step,id,labels,lens,covered,xray,linked,socket});view.orbit(orbit)
     if(id==='press')for(const k in travel)if(travel[k])view.press(k,travel[k],true)
     if(preferred)view.preset(preferred)
-    requestAnimationFrame(()=>{$('#fallback').hidden=true})
+    requestAnimationFrame(()=>{
+      $('#fallback').hidden=true
+      meter.classList.add('ready')
+    })
  }catch(e){
     console.warn('已启用图解模式',e)
+    $('#loading').hidden=true
     document.body.classList.add('simple')
     $('#fallback p').hidden=false;$('#fallback').hidden=false
  }
 }
-update();init()
-bindPad({press:input,testing:()=>id==='press'&&!$('dialog[open]'),travel:(k,value)=>drive(k,value,'pad:'+k,true),change(connected){
+window.addEventListener('hashchange',loadRoute)
+if(window.location?.hash)loadRoute();else update(false)
+init()
+bindPad({press:input,sticks:()=>id==='stick'&&!$('dialog[open]'),axes:(side,x,y)=>view?.stick(side,x,y),testing:()=>id==='press'&&!$('dialog[open]'),travel:(k,value)=>drive(k,value,'pad:'+k,true),change(connected){
  $('.padState span').textContent=connected?'手柄已连接':'支持键盘和标准手柄'
  $('.padState').classList.toggle('connected',connected)
 }})

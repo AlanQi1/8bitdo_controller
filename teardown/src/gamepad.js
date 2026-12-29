@@ -4,7 +4,8 @@ const buttons = [0, 1, 2, 3, 4, 5, 9]
 const levers = ['lb','rb','lt','rt']
 const noop = () => {}
 
-export function bindPad({press = noop, change = noop, testing = ()=>false, travel = noop} = {}) {
+export function bindPad({press = noop, change = noop, testing = ()=>false, travel = noop,
+                         sticks = ()=>false, axes = noop} = {}) {
   const w = globalThis.window, doc = w?.document
   if (!doc || !w.requestAnimationFrame) return noop
   try {
@@ -15,12 +16,38 @@ export function bindPad({press = noop, change = noop, testing = ()=>false, trave
   let held = 0, connected = false, frame = null, disposed = false
   let wasTesting = false
   const levels = [0,0,0,0], readings = [0,0,0,0]
+  const positions = [0,0,0,0], vectors = [0,0,0,0]
+  function readSticks(raw) {
+    if (!raw) return
+    // A circular dead zone preserves directions at diagonals. Keep each
+    // vector from one device even when two controllers are connected.
+    const dead = .12
+    for (let i = 0; i < 4; i += 2) {
+      const x = raw[i], y = -raw[i+1]
+      const length = Math.hypot(x,y)
+      if (!Number.isFinite(length) || length <= dead) continue
+      const magnitude = (Math.min(1,length) - dead) / (1-dead)
+      if (magnitude <= Math.hypot(vectors[i],vectors[i+1])) continue
+      vectors[i] = x/length*magnitude
+      vectors[i+1] = y/length*magnitude
+    }
+  }
+  function updateSticks(active) {
+    for (let i = 0; i < 4; i += 2) {
+      const x = active && vectors[i] || 0, y = active && vectors[i+1] || 0
+      if (x === positions[i] && y === positions[i+1]) continue
+      positions[i] = x
+      positions[i+1] = y
+      axes(i ? 1 : -1,x,y)
+    }
+  }
   function stop() {
     if (frame !== null) w.cancelAnimationFrame(frame)
     frame = null
   }
   function suspend() {
     stop()
+    updateSticks(false)
     for(let i=0;i<levels.length;i++)if(levels[i]){
       levels[i]=0
       travel(levers[i],0)
@@ -29,13 +56,16 @@ export function bindPad({press = noop, change = noop, testing = ()=>false, trave
   function sample(emit) {
     if (disposed) return
     let current = 0, available = false
-    const test = testing() && !doc.hidden && doc.hasFocus()
+    const focused = !doc.hidden && doc.hasFocus()
+    const test = focused && testing(), steer = focused && sticks()
     readings.fill(0)
+    if (steer) vectors.fill(0)
     try {
       const pads = w.navigator.getGamepads()
       for (const pad of pads) {
         if (!pad?.connected || pad.mapping !== 'standard') continue
         available = true
+        if (steer) readSticks(pad.axes)
         const b = pad.buttons
         for (let i = 0; i < buttons.length; i++) {
           if(test && (i===4||i===5))continue
@@ -59,6 +89,7 @@ export function bindPad({press = noop, change = noop, testing = ()=>false, trave
     const down = available && connected && emit ? current & ~(held|block) : 0
     wasTesting=test
     held = current
+    updateSticks(available && steer)
     for(let i=0;i<4;i++){
       const level=available?readings[i]:0
       if(level===levels[i])continue

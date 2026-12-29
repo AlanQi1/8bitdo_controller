@@ -4,6 +4,8 @@ import {decode} from './decode.js'
 import {spread,stepPath} from './motion.js'
 import {triggerMotion} from './press.js'
 import {bumperMotion} from './bumper-motion.js'
+import {stickMotion} from './stick-motion.js'
+import {mates} from './inspect.js'
 import {parts} from './parts.js'
 const $=s=>document.querySelector(s),V=(...a)=>new T.Vector3(...a),Q=()=>new T.Quaternion(), pi=Math.PI
 const spin=(a,b,c)=>Q().setFromEuler(new T.Euler(a,b,c,'XYZ'))
@@ -21,9 +23,36 @@ const smooth=(x,a=0,b=1)=>T.MathUtils.smoothstep(x,a,b)
 const mounted=new Set(['face','caps','rings','abxy','dpad','home','menu','bumper','triggers','beam','back','screws','main'])
 const board=new Set(['main','sticks','caps','rings'])
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
-export async function viewer(onPick,hold,onSurface=()=>{}){
+export async function viewer(onPick,hold,onSurface=()=>{},options={}){
  const el=$('#plot'),pins=$('#pins'),presets=Array.from(document.querySelectorAll('button[data-view]'))
- const {root,groups}=await decode(__MESH__)
+ const {root,groups}=await decode(__MESH__,options.progress)
+ const tilt=stickMotion(groups)
+ const sticks=[-1,1].map(side=>({side,x:0,y:0,tx:0,ty:0,padX:0,padY:0,owner:null}))
+ function stick(side,x,y,source='pad'){
+   if(id!=='stick')return
+   const a=sticks[side<0?0:1]
+   if(source==='pad'){
+     a.padX=x;a.padY=y
+     if(a.owner!=null||a.keys)return
+   }
+   if(source==='keys'){a.keys=true;a.keyX=x;a.keyY=y}
+   if(source==='keyUp'){a.keys=false;x=a.padX;y=a.padY}
+   if(source!=='drag'&&a.owner!=null)return
+   const r=Math.max(1,Math.hypot(x,y))
+   a.tx=x/r;a.ty=y/r;wake()
+ }
+ function moveSticks(dt){
+   let active=false
+   for(const s of sticks){
+     if(s.x===s.tx&&s.y===s.ty)continue
+     const t=reduced?1:1-Math.exp(-dt/(s.tx||s.ty?27:50))
+     s.x+=t*(s.tx-s.x);s.y+=t*(s.ty-s.y)
+     if(Math.hypot(s.x-s.tx,s.y-s.ty)<.003){s.x=s.tx;s.y=s.ty}
+     else active=true
+     tilt(s.side,s.x,s.y)
+   }
+   return active
+ }
  const trigger=triggerMotion(groups.triggers),bumper=bumperMotion(groups)
  const coils=groups.triggers.children.filter(m=>m.material.name==='回位扭簧')
  const silver=coils[0].material
@@ -49,9 +78,12 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
    cap.material=cap.material.clone()
    cap.material.emissive.setHex(0x087458)
    cap.material.emissiveIntensity=0
-   channels.set(k,{level:0,finish:cap.material,apply:lever?v=>trigger(v,side):v=>bumper(side,v)})
+   channels.set(k,{key:k,level:0,finish:cap.material,apply:lever?v=>trigger(v,side):v=>bumper(side,v)})
  }
- function setLevel(c,v){c.level=v;c.finish.emissiveIntensity=v*.77;c.apply(v)}
+ function setLevel(c,v){
+   if(c.level!==v)options.sound?.travel(c.key,v)
+   c.level=v;c.finish.emissiveIntensity=v*.77+(hovered===c.key ? .22 : 0);c.apply(v)
+ }
  function press(key,value,immediate=false){
    const c=channels.get(key)
    if(id!=='press'||!c||!Number.isFinite(value))return
@@ -73,7 +105,7 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
    }
    return active
  }
- let covered=false
+ let covered=false,lens='all',xray=false,linked=false
  self.packed82=null
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'})
  const canvas=renderer.domElement;el.appendChild(canvas)
@@ -125,6 +157,111 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
  let step=0,id=null,labels=true,amount=1,seen=false,w=1,h=1,frame=0,anim=null
  let scale=1,base=1,desired=1,origin=V(),pan=V(),auto=false,vx=0,vy=0,prevTime=0,expanding=false,waitPins=0
  let presented=1,manualZoom=false,projected=false
+ const ghostMats=new Map(),highlightMats=new Map(),restorations=new Map()
+ const hoverLabel=$('#hoverName')
+ let hovered=null,hoverTime=0,hoverTimer,hoverRequest=0,hoverPoint=null
+ function finishVariant(m,ghost=false){
+   const cache=ghost?ghostMats:highlightMats
+   if(cache.has(m))return cache.get(m)
+   const mat=m.clone()
+   mat.onBeforeCompile=m.onBeforeCompile
+   if(ghost){
+     mat.transparent=true;mat.opacity=.15;mat.depthWrite=false;mat.side=T.FrontSide
+   }else{
+     mat.emissive.setHex(0x147455);mat.emissiveIntensity=.57
+   }
+   cache.set(m,mat)
+   return mat
+ }
+ function clearHover(){
+   hoverPoint=null
+   if(!hovered)return
+   clearTimeout(hoverTimer)
+   hoverLabel.hidden=true;canvas.style.cursor=''
+   const ch=channels.get(hovered)
+   hovered=null
+   if(ch)ch.finish.emissiveIntensity=ch.level*.77
+   for(const [m,original] of restorations)m.material=original
+   restorations.clear()
+   wake()
+ }
+ function markHover(k,x,y){
+   if(hovered!==k){
+     clearHover()
+     if(!k)return
+     hovered=k
+     canvas.style.cursor='pointer'
+     const ch=channels.get(k)
+     if(ch)ch.finish.emissiveIntensity=ch.level*.77+.22
+     else for(const m of groups[k==='left'||k==='right'?'caps':k].children){
+       if((k==='left'||k==='right')&&(m.geometry.attributes.position.getX(0)<0)!==(k==='left'))continue
+       restorations.set(m,m.material)
+       m.material=finishVariant(m.material)
+     }
+     hoverLabel.textContent=parts[k]?.name||(ch?k.toUpperCase()+' · 按住':(k==='left'?'左摇杆':'右摇杆')+' · 拖动')
+     hoverTimer=setTimeout(()=>{if(hovered===k)hoverLabel.hidden=false},300)
+     wake()
+   }
+   if(k){
+     hoverLabel.style.left=clamp(x+13,4,w-124)+'px'
+     hoverLabel.style.top=clamp(y+14,6,h-36)+'px'
+   }
+ }
+ const faded=new Map(),subsets=new Map()
+ let closeHead=false
+ const screwCenters={screws:[-25.5,35.6],keyBolts:[-20.5,18],mainBolts:[-35,-18.5],beamScrews:[-61.18,24],beam:[-10.5,30.7]}
+ // Isolate one actual fastener on request. Assembly meshes stay untouched.
+ function socket(show){
+   if(closeHead){
+     const entry=subsets.get(id)
+     for(const [m,original] of entry.originals){m.geometry=original;m.visible=true}
+     sample[id]=entry.all
+   }
+   closeHead=show&&!!screwCenters[id]
+   if(!closeHead)return
+   if(!subsets.has(id)){
+     const [x,y]=screwCenters[id],entry={originals:new Map(),pieces:new Map(),all:sample[id],points:[]}
+     for(const m of groups[id].children){
+       const g=m.geometry,p=g.attributes.position,ix=g.index.array,tri=[]
+       entry.originals.set(m,g)
+       if(id==='beam'&&!m.name.startsWith('横梁内部螺钉'))continue
+       for(let i=0;i<ix.length;i+=3){
+         const j=ix[i]
+         if(Math.abs(p.getX(j)-x)<2.2&&Math.abs(p.getY(j)-y)<2.2)tri.push(j,ix[i+1],ix[i+2])
+       }
+       if(!tri.length)continue
+       const piece=new T.BufferGeometry()
+       for(const [name,attr] of Object.entries(g.attributes))piece.setAttribute(name,attr)
+       piece.setIndex(tri)
+       for(const j of new Set(tri))entry.points.push(V().fromBufferAttribute(p,j))
+       entry.pieces.set(m,piece)
+     }
+     subsets.set(id,entry)
+   }
+   const entry=subsets.get(id)
+   for(const [m] of entry.originals){
+     m.visible=entry.pieces.has(m)
+     if(m.visible)m.geometry=entry.pieces.get(m)
+   }
+   sample[id]=entry.points
+ }
+ function finishes(){
+   clearHover()
+   for(const [m,mat] of faded)m.material=mat
+   faded.clear()
+   const adjacent=linked?mates(id):[]
+   for(const k of ids){
+     const thin=xray&&['face','back'].includes(k)||linked&&k!==id&&!adjacent.includes(k)||
+       lens==='switch'&&!['bumper','key'].includes(k)||lens==='spring'&&['back','face','main'].includes(k)
+     for(const m of groups[k].children){
+       const contact=lens==='switch'&&(m.material.name.endsWith(' plunger')||m.material.name==='肩键 · 缓冲胶垫')
+       if(!thin&&!contact&&!(linked&&k===id))continue
+       faded.set(m,m.material)
+       m.material=finishVariant(m.material,thin)
+     }
+   }
+   springs(lens==='spring')
+ }
  const pointers=new Map(),turn=Q(),euler=new T.Euler(),temp=V(),boundsCenter=V()
  const wake=()=>{if(!frame)frame=requestAnimationFrame(draw)}
  function orbitQ(dx,dy){
@@ -132,10 +269,13 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
    root.quaternion.premultiply(turn.setFromEuler(euler.set(dy,dx,0))).normalize()
  }
  function orientation(){
-   if(id==='press')return view(.16,1,-.48,V(0,0,-1))
+   if(closeHead)return view(.24,-.19,-1)
+   if(id==='press')return lens==='spring'?view(.97,.26,-1,V(0,-1,0)):
+     lens==='switch'?view(.14,.69,-1,V(0,-1,0)):view(.16,1,-.48,V(0,0,-1))
+   if(id==='stick')return view(.02,-.08,1)
    if(id==='back')return view(.2,-.39,1)
    if(id==='joint')return view(.74,1,.17,V(0,0,1))
-   if(id)return ['beam','screws','keyBolts','beamScrews','mainBolts','triggers','bumper'].includes(id)?view(.28,-.42,-1):view(.32,-.42,1)
+   if(id)return ['beam','screws','keyBolts','beamScrews','mainBolts','triggers','bumper','big','small','ffc'].includes(id)?view(.28,-.42,-1):view(.32,-.42,1)
    if(step===10)return spin(0,0,w/h>1.17?-1.31:-.23).multiply(view(.31,-1,.645,V(0,0,1)))
    if(!step)return spin(0,0,.052).multiply(view(.27,-.36,1))
    if(step===6)return view(.25,-.52,1)
@@ -146,9 +286,10 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
    if(join.section.visible){join.move(t);for(const k of ids)groups[k].visible=false;return}
    for(const k of ids){
      const g=groups[k]
-     g.visible=id==='press'?(covered||k!=='back'&&k!=='screws'):
+     g.visible=linked||xray?true:id==='stick'?mounted.has(k)||k==='sticks':id==='press'?(covered||k!=='back'&&k!=='screws'):
        id?(k===id||id==='main'&&k==='sticks'):
        stage===6?board.has(k):stage===10||stage===1?true:!stage?mounted.has(k):parts[k].step>=stage
+     if(lens==='switch'&&!['bumper','key','face','back','triggers','beam','screws'].includes(k))g.visible=false
      if(!g.visible&&id!=='press')continue
      if(id||!stage)g.position.set(0,0,0)
      else if(stage===10)spread(k,t,g.position)
@@ -163,7 +304,7 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
    box.makeEmpty()
    for(const k of ids){
      const g=groups[k]
-     if(!g.visible&&!(id==='press'&&(k==='back'||k==='screws')))continue
+     if(!g.visible&&id!=='press')continue
      const flip=k==='back'&&g.rotation.y!==0
      for(const v of sample[k]){
        scratch.copy(v)
@@ -196,6 +337,7 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
  function activePreset(v){for(const b of presets)b.setAttribute('aria-pressed',b.dataset.view===v)}
  function hidePins(){pins.classList.add('off')}
  function start(q,stage=step,from=1,to=1,duration=620,reveal=false){
+   clearHover()
    if(reveal&&!reduced&&canvas.animate)canvas.animate([{opacity:.55},{opacity:1}],{duration:240,easing:'ease-out'})
    vx=vy=0;expanding=false;manualZoom=false
    hidePins()
@@ -218,6 +360,7 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
    origin.lerpVectors(a.origin,b.origin,k);pan.copy(a.pan).multiplyScalar(1-k)
    scale=desired=T.MathUtils.lerp(a.s,b.s,k)
    if(travel){
+     if(id==='joint')options.sound?.joint(from+(to-from)*k)
      arrange(stage,from+(to-from)*(id==='joint'||id==='press'?k:t))
      // Center on moving parts while the shell unfolds, with eased entry and exit.
      const middle=smooth(t,0,.28)*(1-smooth(t,.72,1)),safe=fit(root.quaternion)
@@ -229,11 +372,19 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
  function finish(){if(anim){transition(1);presented=scale}}
  function pose(st){
    const before=step,old=id,extent=anim?.stage===step?anim.from+(anim.to-anim.from)*clamp((performance.now()-anim.time)/anim.duration,0,1):amount,first=!seen
+   clearHover()
    for(const c of channels.values()){c.motion=null;setLevel(c,0)}
+   for(const s of sticks){
+     s.x=s.y=s.tx=s.ty=s.padX=s.padY=0;s.owner=null;s.keys=false;tilt(s.side,0,0)
+   }
    surfacePointers.clear()
+   socket(false)
    if(old==='press')springs(false)
    seen=true;step=st.step;id=st.id;labels=st.labels;amount=id==='press'?0:+$('#spacing').value/100
-   covered=false
+   covered=!!st.covered
+   linked=!!st.linked;xray=!!st.xray;lens=st.lens||'all'
+   if(st.socket)socket(true)
+   finishes()
    rebuild();activePreset(null)
    const q=orientation()
    if(first){
@@ -263,7 +414,7 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
  function rebuild(side='front'){
    sideShown=side
    pins.replaceChildren()
-   badges=(id==='joint'?['face','back']:id?[]:step?guides[step]:bodyGuides[side]).map((k,i)=>{
+   badges=(id==='joint'?['face','back']:id?[]:step?guides[step]:xray?['big','small','main']:bodyGuides[side]).map((k,i)=>{
      const wrap=document.createElement('div');wrap.className='pin'
      wrap.style.setProperty('--wait',i*56+'ms')
      wrap.innerHTML='<svg class="leader" aria-hidden="true"><path pathLength="1"/></svg><span class="target"></span><button data-part="'+k+'"><em>'+String(parts[k].n).padStart(2,'0')+'</em>'+(id==='joint'?(k==='face'?'前壳卡舌':'后壳扣座'):parts[k].name)+'</button>'
@@ -275,7 +426,7 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
  }
  function placePins(){
    if(!labels||(id==='joint'?temp.set(0,1,0).applyQuaternion(root.quaternion).z<.17:id||step===10&&amount<.31)){hidePins();return}
-   if(!id&&!step){
+   if(!id&&!step&&!xray){
      const front=temp.set(0,0,1).applyQuaternion(root.quaternion).z
      const top=temp.set(0,1,0).applyQuaternion(root.quaternion).z
      const face=top>.72?'top':front>.36?'front':front<-.36?'back':'edge'
@@ -329,7 +480,7 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
    const delta=prevTime?clamp(now-prevTime,1,48):16
    prevTime=now
    if(anim)transition(clamp((now-anim.time)/anim.duration,0,1))
-   if(expanding){expanding=false;arrange(step,amount);if(id!=='joint'&&id!=='press')refit()}
+   if(expanding){expanding=false;arrange(step,amount);if(id==='joint')options.sound?.joint(amount);if(id!=='joint'&&id!=='press')refit()}
    if(auto&&!anim)orbitQ((id==='joint'?.00027:.00046)*delta,0)
    if(!pointers.size&&!anim&&!auto&&(vx||vy)){
      orbitQ(vx*delta,vy*delta)
@@ -340,7 +491,8 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
      scale+=(desired-scale)*(1-Math.exp(-delta/52))
      if(Math.abs(scale-desired)/desired<.002)scale=desired
    }
-   const running=!!(updateKeys(now)||auto||anim||vx&&!pointers.size||vy&&!pointers.size||scale!==desired)
+   const movingSticks=moveSticks(delta)
+   const running=!!(updateKeys(now)||movingSticks||auto||anim||vx&&!pointers.size||vy&&!pointers.size||scale!==desired)
    const motion=running||pointers.size>0||now<waitPins
    // On slower devices reduce the pixel budget during long gestures only.
    if(motion){
@@ -381,6 +533,7 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
  resize();new ResizeObserver(resize).observe(el)
  let moved=false,ox=0,oy=0,pinch,panMode=false,prevDrag=0
  function zoom(m,snap=false){
+   clearHover()
    finish()
    if(!manualZoom){manualZoom=true;base=scale=desired=presented}
    desired=clamp(desired*m,base*.28,base*7)
@@ -390,8 +543,12 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
  function hit(e){
    const r=el.getBoundingClientRect()
    rays.setFromCamera(new T.Vector2((e.clientX-r.left)/w*2-1,1-(e.clientY-r.top)/h*2),camera)
-   const hit=rays.intersectObjects(root.children.filter(g=>g.visible),true)[0]
+   const hit=rays.intersectObjects(root.children.filter(g=>g.visible&&
+     (!xray||g!==groups.face&&g!==groups.back)&&
+     (lens!=='switch'||g===groups.bumper||g===groups.key||g===groups.triggers)&&
+     (lens!=='spring'||g!==groups.back&&g!==groups.face)),true)[0]
    const m=hit?.object,k=m?.userData.part
+   if(id==='stick')return k==='caps'||k==='rings'?(m.geometry.attributes.position.getX(0)<0?'left':'right'):null
    if(id!=='press')return k
    if(k==='bumper')return m.name.includes(' LB · ')?'lb':m.name.includes(' RB · ')?'rb':null
    if(k==='triggers'&&!/^扳机(引线|插头)/.test(m.name))return m.geometry.attributes.position.getX(0)<0?'lt':'rt'
@@ -407,8 +564,17 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
    zoom(Math.exp(-clamp(pixels,-180,180)*.00165))
  }
  el.onpointerdown=e=>{
+   clearHover()
    el.setPointerCapture(e.pointerId);hold();finish()
    panMode=e.shiftKey||e.button===2;vx=vy=0
+   if(id==='stick'&&!panMode){
+     const k=hit(e)
+     if(k){
+       const s=sticks[k==='left'?0:1]
+       if(s.owner==null){s.owner=e.pointerId;s.ox=e.clientX;s.oy=e.clientY}
+       return
+     }
+   }
    if(id==='press'&&!panMode){
      const k=hit(e)
      if(k){surfacePointers.set(e.pointerId,k);onSurface(k,1,e.pointerId);return}
@@ -418,9 +584,31 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
    else {moved=true;pinch=touch()}
    hidePins();wake()
  }
+ function hoverCheck(){
+   hoverRequest=0
+   if(!hoverPoint||pointers.size||anim||auto||vx||vy||scale!==desired)return
+   hoverTime=performance.now()
+   const e=hoverPoint,r=el.getBoundingClientRect()
+   markHover(hit(e)||null,e.clientX-r.left,e.clientY-r.top)
+ }
+ el.onpointerleave=clearHover
  el.onpointermove=e=>{
+   if(id==='stick'){
+     const s=sticks.find(a=>a.owner===e.pointerId)
+     if(s){
+       const reach=clamp(7*presented,22,60)
+       stick(s.side,(e.clientX-s.ox)/reach,(s.oy-e.clientY)/reach,'drag')
+       return
+     }
+   }
    const last=pointers.get(e.pointerId)
-   if(!last)return
+   if(!last){
+     if(e.pointerType==='mouse'&&!e.buttons&&(!id||id==='press'||id==='stick')&&!surfacePointers.size){
+       hoverPoint=e
+       if(!hoverRequest)hoverRequest=setTimeout(hoverCheck,Math.max(0,44-performance.now()+hoverTime))
+     }
+     return
+   }
    const x=e.clientX,y=e.clientY,dx=x-last.x,dy=y-last.y
    last.x=x;last.y=y
    if(pointers.size>1){const p=touch();zoom(p.d/Math.max(1,pinch.d),true);pan.x+=p.mx-pinch.mx;pan.y+=p.my-pinch.my;pinch=p;return}
@@ -439,6 +627,8 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
    wake()
  }
  function release(e){
+   const s=sticks.find(a=>a.owner===e.pointerId)
+   if(s){s.owner=null;if(s.keys)stick(s.side,s.keyX,s.keyY,'keys');else stick(s.side,s.padX,s.padY);return}
    const k=surfacePointers.get(e.pointerId)
    if(k){surfacePointers.delete(e.pointerId);onSurface(k,0,e.pointerId);return}
    if(!pointers.delete(e.pointerId))return
@@ -448,9 +638,21 @@ export async function viewer(onPick,hold,onSurface=()=>{}){
  }
  el.onpointercancel=el.onpointerup=el.onlostpointercapture=release
  return {
-   pose,reset,zoom,press,springs,labels(v){labels=v;wake()},
+   pose,reset,zoom,press,springs,stick,labels(v){labels=v;wake()},
+   turn(dx,dy){finish();clearHover();vx=vy=0;activePreset(null);orbitQ(dx,dy);wake()},
+   inspect(which){
+     finish()
+     socket(which==='socket')
+     if(id==='press')lens=which
+     else if(id)linked=which===true
+     else xray=!!which
+     finishes();arrange(step,amount);rebuild(sideShown)
+     if(id&&screwCenters[id])start(orientation(),step,amount,amount,420,true)
+     else if(id)reset()
+     else wake()
+   },
    cover(show){if(id!=='press')return;finish();covered=show;arrange(step,amount);wake()},
-   orbit(v){if(auto===v)return;auto=v;vx=vy=0;if(v)activePreset(null);wake()},
+   orbit(v){if(auto===v)return;clearHover();auto=v;vx=vy=0;if(v)activePreset(null);wake()},
    preset(d){reset(d==='front'?Q():d==='back'?spin(0,pi,0):spin(pi/2,0,0),d)},
    clasp(f){
      if(id!=='joint')return

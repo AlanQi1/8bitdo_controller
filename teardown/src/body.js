@@ -1,4 +1,5 @@
 import {addRibs} from './ribs.js'
+import {screw} from './screw.js'
 import {features} from './joint.js'
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -21,11 +22,6 @@ function turn(g,m,x,y,z,points,n=36){
 function ring(g,m,x,y,z0,z1,r,ri){
  let b=Math.min(.13,(r-ri)*.22);
  return turn(g,m,x,y,0,[[ri,z0],[r-b,z0],[r,z0+b],[r,z1-b],[r-b,z1],[ri,z1],[ri,z0]]);
-}
-function screw(g,x,y,z,len,d=1.9){
- turn(g,steel,x,y,z,[[0,-1.35],[d-.32,-1.35],[d,-1.01],[d,-.25],[d-.18,0],[.84,0],[.84,len-.68],[.35,len],[0,len]],24);
- for(let i=0;i<2;i++)block(g,recess,x,y,z-1.39,2.54,.51,.105,.042,i*Math.PI/2+.26)
- for(let k=.8;k<len-.4;k+=.8)turn(g,steel,x,y,z,[[.82,k-.32],[1.069,k],[.82,k+.09]],12);
 }
 function shell(g,id,material){
  const geo=new T.BufferGeometry(),[raw,ind,shading]=data[id].map(s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0)).buffer)
@@ -70,15 +66,15 @@ export function addBody(part){
    let x=s*xx,base=y>0?-4:-16
    ring(back,milk,x,y,z-.16,base,2.76,2.35)
    ring(back,liner,x,y,z+1.48,z+2.36,2.41,1.15)
-   screw(caseBolts,x,y,z+1.48,base-z+3.5,2.04)
-   ring(front,forest,x,y,base,y>0?11.2:-6.8,2.31,.94)
+   screw(caseBolts,steel,recess,x,y,z+1.47,base-z+3.5,2.04,s*(y>0?.24:.51),true)
+   ring(front,forest,x,y,base,y>0?11.2:-6.8,2.31,1.07)
    block(front,forest,x-s*2.65,y,base+3,3,.78,6,0,.4*s)
   }
   for(const [x,y,z,h] of [[35,-18.5,.7,12.0],[61.18,24,-4.8,9.20],[20.5,18,5.66,13.98],[10.5,30.7,5.65,13.97]]){
-    ring(front,forest,s*x,y,z,h,1.97,x===61.18?1.22:.86)
+    ring(front,forest,s*x,y,z,h,1.97,x===61.18?1.22:1.07)
   }
-  screw(mainBolts,s*35,-18.5,-.82,8.8)
-  screw(keyBolts,s*20.5,18,4.23,8.17)
+  screw(mainBolts,steel,recess,s*35,-18.5,-.82,8.8,1.9,.26*s)
+  screw(keyBolts,steel,recess,s*20.5,18,4.23,8.17,1.9,.38*s)
   for (let x of [16,26.9])block(front,forest,s*x,36.15,8.2,.82,5.4,6)
   // Motor beds in the two grips. Clear space is left for the eccentric weights.
   let bed=new T.Group();bed.position.set(s*56,-25,-.3);bed.rotation.z=.18*s;front.add(bed)
@@ -95,11 +91,12 @@ export function addBody(part){
   const line=new T.CatmullRomCurve3(data.grip.map(([x,y,z])=>new T.Vector3(s*x,y,z)))
   put(back,new T.TubeGeometry(line,44,.14,6,false),liner)
  }
- ring(front,forest,0,-1,5.65,14,1.93,.87);screw(keyBolts,0,-1,4.24,8.1)
+ ring(front,forest,0,-1,5.65,14,1.93,1.07);screw(keyBolts,steel,recess,0,-1,4.24,8.1,1.9,.14)
  ring(front,forest,0,31,7.2,13.25,7.4,6.08)
  for(let x of [-11.5,0,11.5])ring(front,forest,x,18,10,14.15,4.65,4.09)
  for(let [x,y] of [[44,28.5],[44,7.5],[33.5,18],[54.5,18]])ring(front,forest,x,y,8,13.95,6.29,5.66)
- for(let [x,y] of [[44-10.5,28.5],[54.5,7.5],[-12.5,4],[-34,-17.25]])ring(front,forest,x,y,1.35,13.15,1.15,.45)
+ // The lower left D-pad membrane hole locates on the main screw boss.
+ for(let [x,y] of [[44-10.5,28.5],[54.5,7.5],[-12.5,4]])ring(front,forest,x,y,1.35,13.15,1.15,.45)
  for(let [x,y] of [[-44,18],[22,-6]])ring(front,forest,x,y,5.1,11.85,16.36,15.67)
  ring(front,forest,-21,-9,5.7,9.4,15.6,15.13)
  for(let x of [-2.5,2.5])block(front,forest,x,-18,6.4,.75,8.1,5.4,.09)

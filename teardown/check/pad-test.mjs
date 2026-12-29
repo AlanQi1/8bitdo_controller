@@ -24,10 +24,11 @@ function tick() {
   pending = null
   fn()
 }
-const pressed = [], changes = [], levels = []
-let demo=false
+const pressed = [], changes = [], levels = [], moves = []
+let demo=false, steer=false
 const actions = {press:k=>pressed.push(k), change:value=>changes.push(value),
-  testing:()=>demo,travel:(k,value)=>levels.push([k,value])}
+  testing:()=>demo,travel:(k,value)=>levels.push([k,value]),
+  sticks:()=>steer,axes:(side,x,y)=>moves.push([side,x,y])}
 const pad = {
   connected:true, mapping:'standard',
   buttons:Array.from({length:17}, () => ({pressed:false})),
@@ -103,18 +104,65 @@ tick()
 assert.deepEqual(pressed, [])
 set(3); tick()
 assert.deepEqual(pressed.splice(0), ['y'])
+pad.axes=[1,0,0,-1]
+tick()
+assert.deepEqual(moves,[],'Inactive stick mode')
+steer=true
+pad.axes=[.07,.08,.12,0]
+tick()
+assert.deepEqual(moves,[],'Radial dead zone')
+pad.axes=[1,0,0,-1]
+tick();tick()
+assert.deepEqual(moves.splice(0),[[-1,1,0],[1,0,1]],'Y points up, no repeated events')
+pad.axes=[.336,.448,0,-1]
+tick()
+assert.equal(moves.length,1)
+const [side,x,y]=moves.shift()
+assert.equal(side,-1)
+assert(Math.abs(x-.3)<1e-6 && Math.abs(y+.4)<1e-6,'Dead zone is rescaled continuously')
+pad.axes=[1,1,0,-1]
+tick()
+const diagonal=moves.shift()
+assert(Math.abs(diagonal[1]-Math.SQRT1_2)<1e-6 && diagonal[1]===-diagonal[2])
+pad.axes=[NaN,1]
+tick()
+assert.deepEqual(moves.splice(0),[[-1,0,0],[1,0,0]],'Missing or invalid axes reset')
+pad.axes=[-.6,0,0,1]
+devices.push({connected:true,mapping:'standard',buttons:[],axes:[0,-1,.4,0]})
+tick()
+assert.deepEqual(moves.splice(0),[[-1,0,1],[1,0,-1]],'Independent strongest vectors')
+devices.pop()
+steer=false
+tick()
+assert.deepEqual(moves.splice(0),[[-1,0,0],[1,0,0]],'Exit resets both sticks')
+steer=true
+pad.axes=[1,0,0,0]
+tick()
+focused=false
+emit('blur')
+assert.deepEqual(moves.splice(0),[[-1,1,0],[-1,0,0]])
+focused=true
+emit('focus')
+doc.hidden=true
+emit('visibilitychange',doc)
+assert.deepEqual(moves.splice(0),[[-1,1,0],[-1,0,0]])
+doc.hidden=false
+emit('visibilitychange',doc)
 devices = []
 emit('gamepaddisconnected')
+assert.deepEqual(moves.splice(0),[[-1,1,0],[-1,0,0]])
 assert.equal(pending, null)
 devices = [pad]
 emit('gamepadconnected')
 denied = true
 tick()
+assert.deepEqual(moves.splice(0),[[-1,1,0],[-1,0,0]])
 assert.equal(pending, null)
 assert.deepEqual(changes, [true,false,true,false])
 denied = false
 emit('focus')
 stop(); stop()
+assert.deepEqual(moves.splice(0),[[-1,1,0],[-1,0,0]])
 emit('focus')
 emit('gamepadconnected')
 assert.equal(pending, null)

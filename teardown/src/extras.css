@@ -1,0 +1,133 @@
+/* Browser controls and the mechanical views share the same accent. */
+::selection{background:#c9edd9;color:#113025}
+:focus-visible{outline:2px solid var(--action);outline-offset:3px}
+#loading{position:absolute;inset:0 0 auto;height:2px;background:#d6e7dd;overflow:hidden;transition:opacity .3s .22s;pointer-events:none}
+#loading div{height:100%;transform:scaleX(0);background:#147455;transform-origin:left;transition:transform .17s linear}
+#loading.ready{opacity:0}
+#fallback{transition:opacity .21s ease-out,display .21s allow-discrete}
+#fallback[hidden]{opacity:0}
+#hoverName{position:absolute;pointer-events:none;z-index:3;font-size:12px;color:white;background:#17221fee;padding:7px 11px;white-space:nowrap;border-radius:10px;animation:in .14s ease-out}
+#plot canvas{display:block}
+#mechanics[aria-expanded=true]{color:#fff;background:var(--blue)}
+#demos{position:absolute;right:calc(50% - min(21vw,246px));top:calc(100% - 6px);width:205px;padding:7px;border-radius:18px;box-shadow:0 12px 44px #15332829;background:white;animation:in .23s var(--ease)}
+#demos button{padding:0 12px;height:46px;gap:11px;justify-content:flex-start;width:100%;font-size:14px;font-weight:600;border-radius:12px}
+#demos button:hover,#demos button:focus-visible,.related button:hover{color:var(--blue);background:#ecf5ef}
+#demos button i:first-child{color:var(--blue)}
+#demos button i:last-child,.related i{margin-left:auto}
+#demos button i:last-child svg,.related i svg{width:15px;color:var(--muted)}
+#dots .playable{display:grid;place-items:center;position:absolute;right:4px;top:4px;border-radius:7px;width:22px;height:22px;background:#116347;color:#fff;pointer-events:none}
+.playable svg{width:15px;height:15px}
+#sceneTools,#lenses,#selector{display:flex;align-items:center}
+#sceneTools{position:absolute;z-index:2;top:16px;left:var(--rail);right:0;justify-content:center;gap:8px;pointer-events:none}
+#sceneTools>*{pointer-events:auto;background:#fff;box-shadow:0 2px 12px #1f301513;border-radius:30px}
+#lenses{padding:4px}
+#sceneTools button{font-size:13px;font-weight:600;gap:6px;height:38px;border-radius:28px;padding:0 15px}
+#sceneTools button:hover{color:var(--blue);background:#eef4f0}
+#sceneTools button[aria-pressed=true]{color:white;background:#19211d}
+#sceneTools #lenses button{height:31px}
+#sceneTools #sounds{width:39px;padding:0}
+#sceneTools svg{width:18px}
+#lab:is([data-scene=hero],[data-scene=detail],[data-scene=press]) :is(#plot,#pins,#fallback){top:38px}
+#selector{background:#eef2ef;border-radius:20px;padding:2px}
+#selector button{height:26px;width:35px;font-size:12px;font-weight:650;border-radius:18px;color:#555e59}
+#selector [aria-pressed=true]{color:white;background:var(--blue)}
+[data-scene=press] #gap label{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+[data-scene=press] #gap{padding:0 13px 0 6px;gap:9px}
+[data-scene=press] #spacing{width:min(14vw,245px)}
+[data-scene=press] #under{gap:clamp(10px,1.6vw,26px)}
+.simple #sceneTools,.simple #mechanics,.simple #toModel{display:none}
+.copy .meta,.meta button,.meta>span{display:flex;align-items:center}
+.copy .meta{margin-top:12px;gap:16px;font-size:clamp(12px,1vw,15px);color:#56635d;font-weight:550}
+.meta>span{gap:8px;font-variant-numeric:tabular-nums}
+.meta>span:before{content:"";display:inline-block;width:14px;height:10px;transform:skewX(-22deg);background:linear-gradient(90deg,#147455 22%,transparent 22% 39%,#147455 39% 61%,transparent 61% 78%,#147455 78%)}
+.meta button{color:var(--blue);gap:5px;font-weight:650;padding:6px 0}
+.meta button:hover{text-decoration:underline;text-underline-offset:4px}
+.meta button svg{width:16px;height:16px}
+h1,.copy h1,[data-scene=hero] .copy h1{letter-spacing:-.04em;margin-top:0}
+#reading{position:absolute;z-index:3;left:0;right:0;max-height:calc(100% - 24px);overflow:auto;background:white;border-radius:18px;padding:21px 22px;box-shadow:0 10px 48px #0c2c171a;animation:in .32s var(--ease);scrollbar-width:thin}
+#reading>div:first-child{display:flex;justify-content:space-between;align-items:center}
+#reading p{font-size:15px;color:#404e46;line-height:1.85;margin:14px 0;text-wrap:pretty}
+#fold{width:34px;height:34px;border-radius:50%;background:var(--gray)}
+.related{display:grid;gap:1px}
+.related button{width:100%;gap:12px;padding:9px;border-radius:8px;justify-content:flex-start;font-size:14px}
+.related em{font:600 13px 'Segoe UI',sans-serif;color:var(--blue)}
+#catalog .entries details{border-top:1px solid var(--hair)}
+.entries summary{display:flex;align-items:center;justify-content:space-between;padding:18px 0;cursor:pointer;list-style:none;font-weight:700}
+.entries summary::-webkit-details-marker{display:none}
+.entries details[open] summary svg{transform:rotate(90deg)}
+.entries button{width:100%;gap:10px;padding:0 2px;font-size:14px}
+.entries button small{margin-left:auto;color:var(--muted);font-variant-numeric:tabular-nums}
+.entries button i{margin-left:0}
+.entries button:last-of-type{border:none}
+#lab[data-scene=stick] #under{display:none}
+#lab[data-scene=stick]{--bottom:16px}
+#lab[data-scene=stick] #bar{bottom:auto}
+@media(min-width:761px) and (max-width:1080px){
+ .tabs button{padding-inline:12px;gap:6px}
+ .tabs svg{width:16px}
+ .tools{gap:0}
+}
+@media(max-width:1030px){
+ [data-scene=press] #spacing{width:12vw}
+ #tryKeys button{padding-inline:11px}
+ #dots .playable{height:19px;width:19px}
+}
+@media(max-width:890px){
+ .tabs button{padding-inline:10px}
+ .tabs button i{display:none}
+ .tabs #mechanics i{display:inline-grid}
+}
+@media(max-width:760px) and (orientation:portrait),(max-width:610px){
+ #lab:is([data-scene=hero],[data-scene=detail],[data-scene=press]) :is(#plot,#pins,#fallback){top:35px}
+ .tabs button{padding-inline:3px;font-size:13px;gap:5px}
+ .tabs svg{width:15px}
+ .tabs #mechanics i{display:none}
+ #demos{right:var(--outer);top:calc(100% - 3px)}
+ #sceneTools{top:9px;left:0;gap:6px}
+ #sceneTools button{height:34px;font-size:12px;padding:0 12px}
+ #sceneTools #lenses button{height:27px}
+ #sceneTools #sounds{height:35px;width:35px}
+ #lab[data-scene=press] #bar{padding:2px}
+ #lab[data-scene=press] #bar button{width:clamp(29px,8.1vw,35px)}
+ [data-scene=press] #gap{gap:4px;padding:0 7px 0 4px}
+ [data-scene=press] #spacing{width:clamp(42px,calc(54vw - 126px),151px)}
+ #selector button{width:29px;height:26px;font-size:11px}
+ #lab[data-scene=stick] #bar{bottom:14px;left:50%;transform:translateX(-50%)}
+ #lab[data-scene=stick]{--bottom:53px}
+ .copy .meta{font-size:11px;margin-top:4px;gap:11px;line-height:1.45}
+ .meta>span,.meta button{gap:4px}
+ .meta button{padding-block:4px}
+ .meta button svg{width:14px;height:14px}
+ .meta>span:before{width:10px;height:8px}
+ #reading{bottom:9px;max-height:min(63dvh,440px);padding:18px}
+ #reading p{font-size:14px}
+ .related{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .related button{gap:7px;font-size:13px;padding:8px 0}
+ .related i{display:none}
+ #lab[data-scene=stick] h1{font-size:clamp(23px,7.7vw,36px)}
+}
+@media(max-width:365px){
+ .brand{font-size:15px}
+ #lab[data-scene=press] #bar button{width:27px}
+ #selector button{width:25px}
+ #lab[data-scene=press] #gap{padding-right:3px}
+ .meta>span:before{display:none}
+ .copy .meta{gap:7px}
+}
+@media(max-height:630px) and (orientation:landscape) and (min-width:611px){
+ #lab:is([data-scene=hero],[data-scene=detail],[data-scene=press]) :is(#plot,#pins,#fallback){top:30px}
+ #sceneTools{top:5px}
+ #sceneTools button,#sceneTools #lenses button{height:26px;font-size:12px;padding:0 10px}
+ #sceneTools #sounds{height:31px;width:31px}
+ #lenses{padding:2px}
+ .meta>span{display:none}
+ .copy .meta{margin:0}
+ .copy:has(.meta button) p{display:none}
+ #tryKeys kbd{display:none}
+ [data-scene=press] #spacing{width:8vw}
+ #tryKeys button{padding-inline:9px;height:34px}
+ #tryKeys [data-testkey=rb]{margin:0}
+ .tabs button{padding-inline:8px;font-size:12px}
+ .brand{font-size:14px;gap:5px}
+}
+@media(prefers-reduced-motion:reduce){#loading{transition:none}}

@@ -34,10 +34,6 @@ header{position:relative;z-index:3;padding:0 var(--outer);justify-content:space-
 #lab{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,min(27.5vw,49dvh),510px);gap:3.3vw;padding:0 6.2vw 0 var(--outer);min-height:0;background:radial-gradient(ellipse 49% 74% at 32% 48%,#fdfef9 0%,#edf0e990 68%,transparent 100%),linear-gradient(114deg,#f3f5f2 4%,#f6f7f4 54%,#f9faf9);overflow:hidden}
 #stage,aside{position:relative;min-width:0;min-height:0}
 #stage{isolation:isolate}
-#springs{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:7px;padding:0 16px;height:38px;font-size:13px;font-weight:600;white-space:nowrap;border-radius:24px;background:#fffffff5;box-shadow:0 3px 14px #2833230c,0 0 0 1px #28332312;transition:background .18s,color .18s}
-#springs[aria-pressed=true]{background:#242a26;color:white}
-#springs[aria-pressed=true] svg{color:#ffb543}
-#springs[hidden]{display:none}
 #plot,#pins,#fallback,#dial,#shade{position:absolute;inset:17px 0 var(--bottom) var(--rail)}
 #dial,#shade{pointer-events:none;container-type:size}
 #dial::before,#dial::after{content:"";position:absolute;inset:0;margin:auto;width:min(83cqw,90cqh);aspect-ratio:1;border-radius:50%}

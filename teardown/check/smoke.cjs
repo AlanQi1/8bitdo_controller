@@ -32,10 +32,13 @@ new Function('module','require',js)(exportsObject,require)
 function checkBounds(){
  let mx=0,my=0
  for(const group of root.children)if(group.visible)group.traverse(mesh=>{
-   if(!mesh.isMesh)return
+   if(!mesh.isMesh||!mesh.visible)return
    const m=mesh.matrixWorld.elements,p=mesh.geometry.attributes.position.array
-   const stride=3*Math.max(1,Math.floor(p.length/600))
-   for(let j=0;j<p.length;j+=stride){
+   const index=mesh.geometry.index?.array
+   const count=index?index.length:p.length/3
+   const stride=Math.max(1,Math.floor(count/200))
+   for(let i=0;i<count;i+=stride){
+     const j=(index?index[i]:i)*3
      const x=p[j],y=p[j+1],z=p[j+2]
      mx=Math.max(mx,Math.abs(m[0]*x+m[4]*y+m[8]*z+m[12]))
      my=Math.max(my,Math.abs(m[1]*x+m[5]*y+m[9]*z+m[13]))
@@ -167,9 +170,41 @@ const events=[]
      view.orbit(true);for(let i=0;i<360;i++)tick(40);view.orbit(false);rest();checkBounds()
    }
  }
+ for(const k of ['screws','mainBolts','beam','beamScrews','keyBolts']){
+   go(2,k);view.inspect('socket');rest()
+   const item=visible()[0]
+   assert(camera.right<18&&item.children.some(m=>m.visible))
+   for(const m of item.children)if(m.visible)assert(m.geometry.index.count>0)
+   view.inspect(true);rest();assert.equal(visible().length,24)
+   view.inspect(false);rest();assert.equal(visible().length,1)
+   assert(item.children.every(m=>m.visible))
+ }
+ go(0);view.inspect(true);rest()
+ assert.equal(visible().length,24)
+ assert(visible().find(g=>g.name==='face').children[0].material.transparent)
+ view.inspect(false);rest()
+ assert(!visible().find(g=>g.name==='face').children[0].material.transparent)
+ go(2,'press')
+ for(const lens of ['spring','switch','all']){
+   view.inspect(lens);rest();checkBounds()
+   view.press('lb',1);view.press('rt',.9);rest()
+   view.press('lb',0);view.press('rt',0);rest()
+ }
+ go(6,'stick')
+ const hats=visible().find(g=>g.name==='caps').children
+ view.stick(-1,.7,-.4);rest()
+ for(const m of hats)assert.equal(m.matrix.elements[10]<.999,m.geometry.attributes.position.getX(0)<0)
+ view.stick(-1,0,0);rest()
+ assert(hats.every(m=>m.matrix.elements[10]===1))
  go(0)
  const point=root.position.clone().set(-44,18,24).applyMatrix4(root.matrixWorld).project(camera)
  const p={pointerId:1,clientX:(point.x+1)*element.clientWidth/2,clientY:(1-point.y)*element.clientHeight/2,timeStamp:current}
+ element.onpointermove({...p,pointerType:'mouse',buttons:0})
+ await new Promise(resolve=>setTimeout(resolve,60));rest()
+ assert.equal(element.children[0].style.cursor,'pointer')
+ assert.equal(controls['#hoverName'].textContent,'摇杆帽')
+ element.onpointerleave();rest()
+ assert.equal(element.children[0].style.cursor,'')
  element.onpointerdown(p);element.onpointerup({...p,type:'pointerup'});rest()
  assert.deepEqual(events,['caps'])
  const f=frame;for(let i=0;i<1000;i++)element.onpointermove({...p,pointerType:'mouse'});rest();assert.equal(frame,f)

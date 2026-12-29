@@ -4,6 +4,8 @@ import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {runInNewContext} from 'node:vm'
 import {parts, steps, captions} from '../src/parts.js'
+import * as inspect from '../src/inspect.js'
+import {imageStage} from '../src/gallery.js'
 
 const source = name => readFileSync(new URL('../src/'+name, import.meta.url), 'utf8')
 const app = source('app.js').replace(/^import .*$/gm, '')
@@ -19,6 +21,10 @@ class Element {
     this.attrs = {}
     this.dataset = {}
     this.events = {}
+    this.style = {}
+    this.clientWidth=640; this.clientHeight=480
+    this.scrollLeft=0; this.scrollWidth=640
+    this.offsetWidth=80
     for (const [,name,value=''] of attrs.matchAll(/([\w-]+)(?:="([^"]*)")?/g)) this.setAttribute(name,value)
     this.hidden = 'hidden' in this.attrs
     const classes = new Set((this.attrs.class || '').split(' '))
@@ -31,6 +37,9 @@ class Element {
     this.attrs[k] = String(v)
     if (k.startsWith('data-')) this.dataset[k.slice(5)] = String(v)
   }
+  getAttribute(k) { return this.attrs[k]??null }
+  get offsetLeft() { return this.parentElement.children.indexOf(this)*this.offsetWidth }
+  getBoundingClientRect() { return {left:0,top:0,right:this.clientWidth,bottom:this.clientHeight} }
   set innerHTML(html) {
     assert.doesNotMatch(html,/\bundefined\b/,'Missing icon, image or copy')
     this.children = []
@@ -54,8 +63,8 @@ class Element {
   closest(s) { return this.matches(s) ? this : this.parentElement?.closest(s) }
   querySelectorAll(s,out=[]) {
     if (s.includes(' ')) {
-      const [first, child] = s.split(' ')
-      return this.querySelectorAll(first).flatMap(el=>el.querySelectorAll(child))
+      const [first, ...rest] = s.split(' ')
+      return this.querySelectorAll(first).flatMap(el=>el.querySelectorAll(rest.join(' ')))
     }
     for (const el of this.children) {
       if (el.matches(s)) out.push(el)
@@ -66,6 +75,8 @@ class Element {
   querySelector(s) { return this.querySelectorAll(s)[0] }
   showModal() { this.open=true }
   close() { this.open=false }
+  focus() { document.activeElement=this }
+  scrollTo({left}) { this.scrollLeft=Math.max(0,left) }
   scrollIntoView() {}
   setPointerCapture() {}
   addEventListener(type, fn) { this.events[type]=fn }
@@ -78,6 +89,13 @@ class Element {
 }
 const document = new Element('document')
 const window = new Element('window')
+const routes=[]
+window.location={hash:''}
+window.history={
+  pushState(state,title,hash){routes.push(hash);window.location.hash=hash},
+  replaceState(state,title,hash){routes[Math.max(0,routes.length-1)]=hash;window.location.hash=hash}
+}
+function route(hash) {window.location.hash=hash; window.events.hashchange()}
 document.innerHTML = source('index.html')
 const $ = selector => {
   const el = document.querySelector(selector)
@@ -93,17 +111,69 @@ let pose, pad, pick, timer, surface, now=0
 const releases=new Map()
 const calls = {}
 const levels={lt:0,lb:0,rb:0,rt:0}
-const view = {pose(state){pose=state;if(state.id==='press')calls.cover=false}}
+const sticks={'-1':[0,0],1:[0,0]}
+// Run the real sound switch in isolation. No device is opened and no
+// samples are played; the fake audio clock follows the input clock.
+const audio={}, samples=[]
+let started=0,stopped=0
+const sound=runInNewContext(source('sound.js').replace('export function mechanicalSound','function mechanicalSound')+'\nmechanicalSound()',audio)
+class AudioContext {
+  sampleRate=48000
+  state='suspended'
+  get currentTime(){return now/1000}
+  async resume(){this.state='running';calls.audio=true}
+  async suspend(){this.state='suspended';calls.audio=false}
+  createBuffer(channels,n,rate){
+    assert.equal(channels,1)
+    assert.equal(rate,this.sampleRate)
+    assert(n>0 && n<=rate/10,'Clicks must be shorter than 100 ms')
+    const buffer=new Float32Array(n)
+    samples.push(buffer)
+    return {getChannelData:()=>buffer}
+  }
+  createBufferSource(){
+    return {connect(){},playbackRate:{},start(){started++},stop(){stopped++}}
+  }
+}
+const view = {
+  pose(state){
+    pose=state
+    calls.cover=state.covered
+    calls.lens=state.lens
+    calls.springs=state.lens==='spring'
+    sticks[-1]=[0,0]; sticks[1]=[0,0]
+  },
+  inspect(value){
+    if(pose.id==='press') {
+      calls.lens=value
+      calls.springs=value==='spring'
+    } else calls.inspect=value
+  },
+  stick(side,x,y,source='pad'){
+    assert.ok(side===-1||side===1)
+    assert.ok(Math.abs(x)<=1 && Math.abs(y)<=1)
+    sticks[side]=[x,y]
+    calls.source=source
+  },
+  turn(x,y){calls.turn=[x,y]}
+}
 view.press=(k,value,direct)=>{
   assert.ok(k in levels && value>=0 && value<=1)
   levels[k]=value
   calls.direct=direct
 }
 for (const op of ['preset','reset','labels','zoom','orbit','clasp','expand','cover']) view[op]=value=>{calls[op]=value}
-view.springs=value=>{calls.springs=value}
 runInNewContext(app, {
   document, window, performance:{now:()=>now}, parts, steps, captions, __PHOTOS__:photos, __THUMBS__:photos, __COVER__:cover,
-  viewer: async (choose,hold,handleSurface)=>{pick=choose;surface=handleSurface;return view}, bindPad:handlers=>{pad=handlers},
+  ...inspect, imageStage, mechanicalSound:()=>sound,
+  viewer: async (choose,hold,handleSurface,options)=>{
+    pick=choose;surface=handleSurface
+    assert.equal(options.sound,sound)
+    options.progress(.42)
+    assert.equal($('#loading').attrs['aria-valuenow'],'42')
+    options.progress(1)
+    return view
+  }, bindPad:handlers=>{pad=handlers},
   matchMedia:()=>({matches:false}), requestAnimationFrame:fn=>fn(),
   setTimeout(fn,ms){
     if(ms<=150){releases.set(fn,now+ms); return fn}
@@ -113,11 +183,12 @@ runInNewContext(app, {
   console
 }, {filename:'src/app.js'})
 await new Promise(setImmediate)
-function scene(step, id=null) {
+function scene(step, id=null, reference) {
   assert.equal(pose.step,step)
   assert.equal(pose.id,id)
   assert.equal($('[aria-current=step]').dataset.step,String(step))
-  assert.equal(Number($('.reference').dataset.pic),id==='press'?(calls.cover?2:3):id==='joint'?3:id?parts[id].photo:steps[step][2])
+  const photo=id==='press'?(calls.cover?2:calls.lens==='switch'?16:3):id==='joint'?3:id==='stick'?7:id?parts[id].photo:steps[step][2]
+  assert.equal(Number($('.reference').dataset.pic),reference??photo)
 }
 function slide(value) {
   const target=$('#spacing')
@@ -141,6 +212,12 @@ const idle={lt:0,lb:0,rb:0,rt:0}
 
 scene(0)
 assert.equal($('#fallback').hidden,true)
+assert.ok($('#loading').classList.contains('ready'))
+assert.equal($('#loading div').style.transform,'scaleX(1)')
+assert.equal($('#loading').getAttribute('aria-valuenow'),'100')
+assert.equal(document.querySelectorAll('#dots .playable').length,3)
+assert.equal(document.querySelectorAll('.entries details').length,4)
+assert.deepEqual(document.querySelectorAll('.entries button').map(b=>b.dataset.part).sort(),Object.keys(parts).sort())
 assert.equal(calls.orbit,false)
 assert.equal(calls.zoom,undefined)
 pad.change(true); assert.ok($('.padState').classList.contains('connected'))
@@ -152,6 +229,7 @@ assert.equal(calls.orbit,true)
 click('[data-view=back]')
 assert.equal(calls.orbit,false)
 assert.equal(calls.preset,'back')
+assert.equal(window.location.hash,'#side=back')
 key('X')
 assert.equal($('#large').src,photos[1])
 key('ArrowLeft'); pad.press('left')
@@ -166,6 +244,7 @@ key('x')
 assert.ok(!$('#gallery').open)
 key('r')
 scene(0)
+assert.equal(window.location.hash,'#step=0')
 key('y')
 assert.equal(calls.labels,false)
 pad.press('y')
@@ -176,6 +255,17 @@ scene(1)
 click('[data-joint]')
 scene(1,'joint')
 assert.ok(!$('#gap').hidden && !$('#clasp').hidden)
+assert.equal(window.location.hash,'#demo=joint')
+assert.ok(!$('#sounds').hidden && $('#selector').hidden && $('#lenses').hidden)
+assert.equal($('#sounds').getAttribute('aria-pressed'),'false')
+click('#sounds')
+assert.equal($('#sounds').getAttribute('aria-pressed'),'false','No AudioContext')
+audio.AudioContext=AudioContext
+click('#sounds')
+assert.equal(calls.audio,true)
+assert.equal($('#sounds').getAttribute('aria-pressed'),'true')
+sound.joint(0); sound.joint(1); sound.joint(.25); sound.joint(0)
+assert.equal(started,1,'Only the closing latch should click')
 click('#clasp')
 assert.equal(calls.clasp,0)
 click('#clasp')
@@ -193,6 +283,43 @@ assert.equal($('#gap label').textContent,'LT')
 assert.equal(Number($('#spacing').max),100)
 assert.equal(Number($('#spacing').value),0)
 assert.ok(pad.testing())
+assert.ok(!pad.sticks() && !$('#selector').hidden && !$('#lenses').hidden)
+assert.equal(window.location.hash,'#demo=press')
+assert.equal($('#sounds').getAttribute('aria-pressed'),'true')
+sound.travel('lb',.35)
+assert.equal(started,1,'Free play')
+for(const k of ['lb','rb'])for(const value of [.36,.35,.37,1,0,1,0])sound.travel(k,value)
+assert.equal(started,5,'Two independent contacts and releases, debounced')
+for(const k of ['lt','rt'])for(const value of [.17,.4,.94,.92,.95,1,.5,0])sound.travel(k,value)
+assert.equal(started,11,'Trigger damping, stop and return')
+assert.equal(samples.length,6,'The same sound buffers serve both channels')
+for(const buffer of samples){
+  assert(buffer.every(v=>Number.isFinite(v) && Math.abs(v)<1))
+  assert(buffer.some(v=>Math.abs(v)>.001))
+}
+click('#sounds')
+assert.equal(calls.audio,false)
+assert.equal(stopped,started)
+assert.equal($('#sounds').getAttribute('aria-pressed'),'false')
+for(const [k,slider] of [['lt',27],['rt',63],['lt',27],['rt',63]]) {
+  click('[data-axis='+k+']')
+  assert.equal($('#gap label').textContent,k.toUpperCase())
+  assert.equal($('[data-axis='+k+']').getAttribute('aria-pressed'),'true')
+  assert.equal(Number($('#spacing').value),Math.round(levels[k]*100))
+  slide(slider)
+}
+assert.deepEqual(levels,{lt:.27,lb:0,rt:.63,rb:0})
+click('[data-lens=switch]')
+scene(2,'press')
+assert.equal(calls.lens,'switch')
+assert.equal(window.location.hash,'#demo=press&lens=switch')
+assert.equal($('[data-lens=switch]').getAttribute('aria-pressed'),'true')
+assert.match($('#panel .copy p').textContent,/柱塞/)
+click('[data-lens=all]')
+scene(2,'press')
+assert.deepEqual(levels,{lt:.27,lb:0,rt:.63,rb:0},'Changing the lens preserves both triggers')
+slide(0);click('[data-axis=lt]');slide(0)
+assert.deepEqual(levels,idle)
 pointer('lt','down',11); pointer('rt','down',12)
 key('W'); key('o')
 assert.deepEqual(levels,{lt:1,lb:1,rt:1,rb:1})
@@ -201,6 +328,14 @@ elapse(230)
 pointer('rt','up',12);up('W')
 assert.deepEqual(levels,{lt:1,lb:0,rt:0,rb:1})
 pointer('lt','cancel',11);up('o')
+assert.deepEqual(levels,idle)
+pointer('rb','down',27)
+elapse(200)
+$('[data-testkey=rb]').onlostpointercapture({pointerId:27})
+assert.deepEqual(levels,idle)
+key(' ',{target:$('[data-testkey=lb]')})
+assert.equal(levels.lb,1)
+elapse(200); up(' ')
 assert.deepEqual(levels,idle)
 key('q');up('q');elapse(50)
 assert.equal(levels.lt,1,'A tap should stay visible for at least one frame')
@@ -226,11 +361,14 @@ slide(39)
 const pressedPose=pose
 click('#springs')
 assert.equal(calls.springs,true)
+assert.equal(window.location.hash,'#demo=press&lens=spring')
+assert.equal($('#springs').getAttribute('aria-pressed'),'true')
 assert.equal(pose,pressedPose)
 click('#springs')
 assert.equal(calls.springs,false)
 click('[data-cover]'); scene(2,'press')
 assert.equal(calls.cover,true)
+assert.equal(window.location.hash,'#demo=press&cover=1')
 assert.equal($('[data-cover]').textContent,'取下后壳')
 assert.equal(pose,pressedPose,'Fitting the cover must preserve the active view')
 assert.equal(Number($('#spacing').value),39)
@@ -260,6 +398,7 @@ click('#prev'); scene(2)
 key('B'); scene(1)
 click('[data-mode=0]'); scene(0)
 click('[data-mode=2]'); scene(10)
+assert.equal(window.location.hash,'#view=exploded')
 click('[data-mode=1]'); scene(1)
 for (const i of steps.keys()) { click('[data-step='+i+']'); scene(i) }
 assert.ok($('#next').disabled)
@@ -284,6 +423,35 @@ for (const id of Object.keys(parts)) {
   click('[data-part='+id+']')
   assert.ok(!$('#catalog').open)
   scene(10,id)
+  assert.ok(!$('#mates').hidden && $('#xray').hidden)
+  const fastener=['screws','mainBolts','beamScrews','keyBolts','beam'].includes(id)
+  assert.equal($('#socket').hidden,!fastener)
+  assert.equal($('#socket').getAttribute('aria-pressed'),'false')
+  if(fastener) {
+    click('#socket')
+    assert.equal(calls.inspect,'socket')
+    assert.equal($('#socket').getAttribute('aria-pressed'),'true')
+    click('#socket')
+    assert.equal(calls.inspect,false)
+    click('#socket');click('#mates')
+    assert.equal(calls.inspect,true)
+    assert.equal($('#socket').getAttribute('aria-pressed'),'false')
+    assert.equal($('#mates').getAttribute('aria-pressed'),'true')
+    assert.equal(inspect.readRoute(window.location.hash).context,true)
+    click('#socket')
+    assert.equal(calls.inspect,'socket')
+    assert.equal($('#mates').getAttribute('aria-pressed'),'false')
+    assert.equal(inspect.readRoute(window.location.hash).context,false)
+  }
+  click('[data-read]')
+  assert.ok(!$('#reading').hidden)
+  assert.equal($('#readTitle').textContent,parts[id].name)
+  assert.equal($('#reading p').textContent,parts[id].info)
+  const related=document.querySelectorAll('[data-related]').map(b=>b.dataset.related)
+  assert.deepEqual(related,inspect.mates(id))
+  assert.ok(related.length && related.every(k=>k!==id && Object.hasOwn(parts,k)))
+  click('#fold')
+  assert.ok($('#reading').hidden)
   click('.reference')
   assert.equal($('#large').src,photos[parts[id].photo-1])
   pad.press('b'); scene(10,id)
@@ -313,10 +481,174 @@ click('#play'); scene(3)
 key(' ')
 assert.ok(!timer)
 pad.press('start')
+const entries=routes.length
 for (let i=5;i<=10;i++) { timer.fn(); scene(i) }
+assert.equal(routes.length,entries,'Playback must not flood browser history')
 assert.ok(!timer)
 click('#play'); scene(0)
 document.hidden=true
 document.events.visibilitychange()
 assert.ok(!timer && !calls.orbit)
-console.log('Interface OK — '+steps.length+' scenes, '+Object.keys(parts).length+' parts, gallery, joint, triggers, shell, sheet, shortcuts and playback')
+document.hidden=false
+document.events.visibilitychange()
+
+// Mechanical menu, keyboard versus physical sticks, and return paths.
+click('#mechanics')
+assert.equal($('#mechanics').getAttribute('aria-expanded'),'true')
+assert.ok(!$('#demos').hidden)
+key('Escape')
+assert.ok($('#demos').hidden)
+assert.equal(document.activeElement,$('#mechanics'))
+for(const [name,step] of [['joint',1],['press',2],['stick',6]]) {
+  click('#mechanics')
+  click('#demos [data-demo='+name+']')
+  scene(step,name)
+  assert.ok($('#demos').hidden)
+  assert.equal(window.location.hash,'#demo='+name)
+  assert.equal($('#mechanics').getAttribute('aria-pressed'),'true')
+  assert.equal(pad.sticks(),name==='stick')
+  assert.equal(pad.testing(),name==='press')
+  if(name==='press') {
+    sound.travel('lt',1);sound.travel('lt',0)
+    assert.equal(started,11,'Muting must silence subsequent key motion')
+    assert.equal($('#sounds').getAttribute('aria-pressed'),'false')
+  }
+  key('b')
+  scene(step)
+}
+click('#panel [data-demo=stick]')
+scene(6,'stick')
+assert.ok($('#gap').hidden && $('#tryKeys').hidden && $('#sounds').hidden)
+assert.match($('#plot').getAttribute('aria-label'),/WASD/)
+const centred={'-1':[0,0],1:[0,0]}
+key('a');key('W');key('i');key('L')
+assert.deepEqual(sticks,{'-1':[-1,1],1:[1,1]})
+assert.equal(calls.source,'keys')
+up('w');up('L')
+assert.deepEqual(sticks,{'-1':[-1,0],1:[0,1]})
+up('A');up('i')
+assert.deepEqual(sticks,centred)
+assert.equal(calls.source,'keyUp')
+pad.axes(-1,.26,-.42);pad.axes(1,.1,.6)
+assert.deepEqual(sticks,{'-1':[.26,-.42],1:[.1,.6]})
+key('s')
+assert.deepEqual(sticks[1],[.1,.6],'Left keyboard control must preserve the right physical stick')
+window.events.blur()
+assert.deepEqual(sticks,centred)
+key('j');key('k');window.events.pagehide()
+assert.deepEqual(sticks,centred)
+click('#photos')
+assert.ok(!pad.sticks())
+key('w')
+assert.deepEqual(sticks,centred)
+key('b'); key('d')
+assert.deepEqual(sticks[-1],[1,0])
+document.hidden=true;document.events.visibilitychange()
+assert.deepEqual(sticks,centred)
+document.hidden=false;document.events.visibilitychange()
+key('Escape')
+scene(6)
+assert.ok(!pad.sticks())
+for(const part of ['caps','rings','sticks']) {
+  pick(part);scene(6,part)
+  click('#panel [data-demo=stick]');scene(6,'stick')
+  click('[data-do]');scene(6,part)
+  key('b');scene(6)
+}
+click('[data-mode=0]')
+pick('triggers')
+click('#mechanics');click('#demos [data-demo=stick]');scene(6,'stick')
+key('b');scene(6)
+
+// Browser navigation must restore the context without adding a new entry.
+const historyLength=routes.length
+route('#demo=press&lens=switch&cover=1')
+scene(2,'press')
+assert.equal(pose.lens,'switch')
+assert.ok(pose.covered)
+key('q')
+assert.equal(levels.lt,1)
+click('#photos')
+route('#part=main&fit=1&side=back')
+assert.ok(!$('#gallery').open)
+assert.deepEqual(levels,idle)
+scene(5,'main')
+assert.ok(pose.linked)
+assert.equal(calls.preset,'back')
+assert.equal($('#mates').getAttribute('aria-pressed'),'true')
+route('#demo=joint&step=10');scene(10,'joint')
+route('#part=__proto__&demo=constructor&step=-1');scene(0)
+route('#view=exploded');scene(10)
+route('#xray=1');scene(0)
+assert.ok(pose.xray)
+assert.ok(!$('#xray').hidden)
+assert.equal(routes.length,historyLength)
+click('#xray')
+assert.equal(calls.inspect,false)
+assert.equal(window.location.hash,'#step=0')
+click('#xray')
+assert.equal(calls.inspect,true)
+assert.equal(window.location.hash,'#xray=1')
+click('[data-read]')
+assert.equal($('#reading p').textContent,steps[0][1])
+click('[data-related=main]')
+scene(0,'main')
+assert.ok($('#reading').hidden)
+click('#mates')
+assert.equal(calls.inspect,true)
+assert.equal(window.location.hash,'#part=main&step=0&fit=1')
+click('[data-read]');key('Escape')
+assert.ok($('#reading').hidden)
+scene(0,'main')
+click('[data-read]');click('[data-related=sticks]')
+scene(0,'sticks')
+assert.equal(pose.linked,false)
+click('#mates');click('#mates')
+assert.equal(calls.inspect,false)
+key('b');scene(0)
+key('ArrowUp')
+assert.deepEqual(calls.turn,[0,-.12])
+key('ArrowRight',{target:$('#plot')})
+assert.deepEqual(calls.turn,[.12,0])
+scene(0)
+key('+');assert.equal(calls.zoom,1.2)
+key('-');assert.equal(calls.zoom,1/1.2)
+
+// The reference card keeps the originating photo even when several
+// different photographs point at the same assembly.
+const targets=[0,'back',1,2,3,5,6,7,8,'ffc','face',10,'main','main','key','key','big','small',4,'main','rings','sticks','key','main']
+assert.equal(targets.length,captions.length)
+for(const [i,target] of targets.entries()){
+  click('#photos')
+  click('#thumbs [data-pic='+(i+1)+']')
+  assert.equal($('#large').src,photos[i])
+  assert.equal($('#large').alt,captions[i])
+  const {step,id,view:side}=inspect.photoTarget(i+1)
+  assert.equal(id??step,target)
+  click('#toModel')
+  assert.ok(!$('#gallery').open)
+  scene(step,id,i+1)
+  if(side)assert.equal(calls.preset,side)
+  const restored=inspect.readRoute(window.location.hash)
+  assert.equal(restored.id,id)
+  assert.equal(restored.step,step)
+  assert.equal(restored.preset,side)
+  click('.reference')
+  assert.equal($('#large').src,photos[i])
+  key('b')
+}
+click('#photos')
+const gallery=$('.galleryBody'), image=$('#large')
+const point=(phase,x)=>gallery['onpointer'+phase]({type:'pointer'+phase,button:0,pointerId:1,clientX:x,clientY:240,target:image})
+point('down',460);point('move',140);point('up',140)
+assert.equal(image.src,photos[0],'Swipe wraps around to first photograph')
+key('+')
+assert.ok(image.classList.contains('expand'))
+point('down',300);point('move',450);point('up',450)
+assert.equal(image.src,photos[0],'Zoomed drag must pan, never advance')
+assert.match(image.style.transform,/translate3d\(64px,0px,0\)/)
+click('#nextPic')
+assert.ok(!image.classList.contains('expand'))
+assert.equal(image.style.transform,'translate3d(0px,0px,0) scale(1)')
+key('b')
+console.log('Interface OK — '+steps.length+' scenes, '+Object.keys(parts).length+' parts, '+photos.length+' photo links, demos, input, details, routes and playback')
