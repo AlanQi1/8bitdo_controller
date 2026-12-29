@@ -91,16 +91,19 @@ header{position:relative;z-index:3;padding:0 var(--outer);justify-content:space-
 @keyframes trace{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 .pin button{position:absolute;pointer-events:auto;padding:6px 8px;gap:7px;font-size:clamp(12px,.95vw,16px);border-radius:7px;background:#fffffff2;color:#29292d;box-shadow:0 1px 9px #15152113;animation:in .46s var(--ease) var(--wait) both;font-weight:500}
 .pin em,.entries em{font:600 1em 'Segoe UI',sans-serif;color:var(--blue);letter-spacing:.03em}
-.pin .target{position:absolute;margin:-5px;display:block;width:10px;height:10px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 2.3px #ffffffef,0 1px 9px #0008;animation:in .35s var(--ease) both}
-.target:after{content:"";position:absolute;inset:-5px;border:1px solid var(--blue);border-radius:50%;animation:pulse 2.65s ease-out var(--wait) 2}
-@keyframes pulse{0%{transform:scale(.5);opacity:1}80%,100%{transform:scale(1.6);opacity:0}}
-.pin:has(button:hover) .target{box-shadow:0 0 0 6px #1581532e,0 0 13px #15815355}
+.pin .target{position:absolute;margin:-4px;display:block;width:8px;height:8px;border-radius:50%;background:white;box-shadow:0 0 0 1px #20312970,0 1px 4px #121f1d33;animation:in .35s var(--ease) both;transition:box-shadow .16s}
+.pin .target::after{content:"";position:absolute;inset:2px;border-radius:50%;background:#21684f}
+.pin svg.leader{transition:stroke .18s}
+.pin:is(.hot,:has(button:is(:hover,:focus-visible))) .target{box-shadow:0 0 0 1px #244b3a88,0 0 0 4px #ffffff66}
+.pin:is(.hot,:has(button:is(:hover,:focus-visible))) svg.leader{stroke:#2e5347}
 
 #pins.off .pin *{animation:none}
 .pin button:hover{color:var(--blue);background:white}
 
 [data-scene=hero] .pin em{display:none}
-.pin button{padding:7px 11px;border-radius:20px;font-weight:600}
+.pin button{padding:7px 11px;border-radius:20px;font-weight:600;box-shadow:0 2px 8px #1a292316}
+.pin.hot button{color:#fff;background:#252d29;box-shadow:0 3px 10px #18232024}
+.pin.hot em{color:#c6e1d5}
 
 /* Reference and the next action */
 aside{display:flex;align-items:center}

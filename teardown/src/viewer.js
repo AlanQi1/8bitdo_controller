@@ -55,7 +55,6 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
  }
  const trigger=triggerMotion(groups.triggers),bumper=bumperMotion(groups)
  const coils=groups.triggers.children.filter(m=>m.material.name==='回位扭簧')
- const silver=coils[0].material
  // Show the real moving wire through the case. A depth offset preserves
  // self-occlusion across turns without changing the model or camera.
  const copper=new T.MeshStandardMaterial({color:0xffa129,emissive:0x652600,metalness:.28,roughness:.4})
@@ -65,7 +64,7 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
      .replace('#include <project_vertex>','#include <project_vertex>\ngl_Position.z-=.17*gl_Position.w;')
  }
  function springs(show){
-   for(const mesh of coils)mesh.material=show?copper:silver
+   for(const mesh of coils)mesh.material=show?copper:silver.get(mesh)
    wake()
  }
  const channels=new Map(),surfacePointers=new Map()
@@ -74,15 +73,11 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    const lever=k[1]==='t'
    const cap=(lever?groups.triggers:groups.bumper).children.find(m=>
      m.name.includes(' '+k.toUpperCase()+' · ')&&m.material.name===(lever?'扳机 · 深绿':'肩键 · 橄榄绿'))
-   // One finish per key. Keep small movements legible on a phone.
-   cap.material=cap.material.clone()
-   cap.material.emissive.setHex(0x087458)
-   cap.material.emissiveIntensity=0
-   channels.set(k,{key:k,level:0,finish:cap.material,apply:lever?v=>trigger(v,side):v=>bumper(side,v)})
+   channels.set(k,{key:k,cap,level:0,apply:lever?v=>trigger(v,side):v=>bumper(side,v)})
  }
  function setLevel(c,v){
    if(c.level!==v)options.sound?.travel(c.key,v)
-   c.level=v;c.finish.emissiveIntensity=v*.77+(hovered===c.key ? .22 : 0);c.apply(v)
+   c.level=v;c.cap.userData.light.level.y=v;c.apply(v)
  }
  function press(key,value,immediate=false){
    const c=channels.get(key)
@@ -123,21 +118,61 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
  soft(1,-3,5,.61,0xe5eeff)
  // Approximate the reflection of the studio strip lights without a PMREM render at startup.
  // Soften clipped highlights on black plastic so the key legends stay readable.
+ // Keep the original albedo, texture, and LED emission. A passing reflection
+ // is limited to the surface under the pointer, even for a merged key cluster.
+ const lights=new Map(),materialLights=new WeakMap()
+ const movingLight=new Set()
  function studio(shader){
-   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
+   const light=materialLights.get(this)
+   shader.uniforms.partLight={value:light.level}
+   shader.uniforms.spot={value:light.spot}
+   shader.fragmentShader='uniform vec3 partLight; uniform vec3 spot;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',
     'vec3 rv=reflect(-geometryViewDir,normal);\n'+
     'float edge=pow(clamp(1.0-dot(geometryViewDir,normal),0.0,1.0),3.0);\n'+
     'float strip=smoothstep(.62,.99,abs(rv.y*.82+rv.x*.52));\n'+
     'outgoingLight-=(1.-metalnessFactor)*reflectedLight.directSpecular*(1.-vec3(.085)/(.085+reflectedLight.directSpecular));\n'+
     'outgoingLight+=vec3(.93,.96,1.)*((.025+.16*strip)*edge+(.1+.54*strip)*metalnessFactor+strip*.028*(1.-roughnessFactor));\n'+
-    '#include <opaque_fragment>')
+    `
+    if (any(notEqual(partLight,vec3(0.0)))) {
+      float distanceToPointer=length((vViewPosition.xy + spot.xy)*spot.z);
+      float footprint=1.-smoothstep(.04,1.,distanceToPointer);
+      float local=partLight.x*footprint;
+      float press=partLight.y;
+      float selected=max(0.,partLight.z);
+      float rim=pow(1.-abs(dot(normal,geometryViewDir)),2.);
+      float softbox=smoothstep(.06,.94,dot(normal,vec3(-.48,.72,.5)));
+      float reflected=local*(.012+.024*softbox+.17*rim)
+                     +press*(.035*softbox+.22*rim)
+                     +selected*(.014*softbox+.095*rim);
+      outgoingLight*=1.+local*.135+selected*.075-press*.095+min(0.,partLight.z)*.18;
+      outgoingLight+=vec3(.98,.992,1.)*reflected;
+    }
+    #include <opaque_fragment>`)
+ }
+ function bindLight(mesh,k){
+   const side=['caps','rings','triggers','bumper'].includes(k)?
+     (mesh.geometry.attributes.position.getX(0)<0?'-l':'-r'):''
+   const finish=mesh.material.name
+   const key=k+side+(['扳机 · 深绿','肩键 · 橄榄绿'].includes(finish)?'-cap':
+     finish.endsWith(' plunger')||finish==='肩键 · 缓冲胶垫'?'-contact':'')
+   if(!lights.has(key))lights.set(key,{part:k,side,level:V(),spot:V(),materials:new Map()})
+   const light=lights.get(key)
+   mesh.userData.light=light
+   const base=mesh.material
+   if(!light.materials.has(base)){
+     const mat=materialLights.has(base)?base.clone():base
+     light.materials.set(base,mat)
+     materialLights.set(mat,light)
+     mat.onBeforeCompile=studio
+   }
+   mesh.material=light.materials.get(base)
  }
  const join=junction();root.add(join.section);join.section.visible=false
  const sample={},centers={},rays=new T.Raycaster(),scratch=V(),box=new T.Box3()
  for(const [k,g] of Object.entries(groups)){
    const pts=sample[k]=[]
    for(const mesh of g.children){
-     mesh.material.onBeforeCompile=studio
+     bindLight(mesh,k)
      mesh.matrixAutoUpdate=false
      const a=mesh.geometry.attributes.position,stride=Math.max(1,Math.floor(a.count/(k==='face'||k==='back'?550:60)))
      for(let j=0;j<a.count;j+=stride)pts.push(V().fromBufferAttribute(a,j))
@@ -154,57 +189,68 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    }
    centers[k]=g.boundingBox?.getCenter(V())||centerOf(pts)
  }
+ const silver=new Map(coils.map(mesh=>[mesh,mesh.material]))
  let step=0,id=null,labels=true,amount=1,seen=false,w=1,h=1,frame=0,anim=null
  let scale=1,base=1,desired=1,origin=V(),pan=V(),auto=false,vx=0,vy=0,prevTime=0,expanding=false,waitPins=0
  let presented=1,manualZoom=false,projected=false
- const ghostMats=new Map(),highlightMats=new Map(),restorations=new Map()
+ const ghostMats=new Map()
  const hoverLabel=$('#hoverName')
- let hovered=null,hoverTime=0,hoverTimer,hoverRequest=0,hoverPoint=null
- function finishVariant(m,ghost=false){
-   const cache=ghost?ghostMats:highlightMats
-   if(cache.has(m))return cache.get(m)
+ let hovered=null,hoverTime=0,hoverTimer,hoverRequest=0,hoverPoint=null,focused=null,pointed=null,hotPin=null
+ function ghostFinish(m){
+   if(ghostMats.has(m))return ghostMats.get(m)
    const mat=m.clone()
    mat.onBeforeCompile=m.onBeforeCompile
-   if(ghost){
-     mat.transparent=true;mat.opacity=.15;mat.depthWrite=false;mat.side=T.FrontSide
-   }else{
-     mat.emissive.setHex(0x147455);mat.emissiveIntensity=.57
-   }
-   cache.set(m,mat)
+   materialLights.set(mat,materialLights.get(m))
+   mat.transparent=true;mat.opacity=.12;mat.depthWrite=false;mat.side=T.FrontSide
+   ghostMats.set(m,mat)
    return mat
+ }
+ function fadeLight(light,to){
+   if(!light)return
+   if(reduced){light.level.x=to;return}
+   light.from=light.level.x;light.to=to;light.start=performance.now()
+   movingLight.add(light)
+ }
+ function updateLights(now){
+   for(const s of movingLight){
+     const t=clamp((now-s.start)/(s.to?125:170),0,1)
+     s.level.x=T.MathUtils.lerp(s.from,s.to,smooth(t))
+     if(t===1)movingLight.delete(s)
+   }
  }
  function clearHover(){
    hoverPoint=null
+   if(hoverRequest){clearTimeout(hoverRequest);hoverRequest=0}
    if(!hovered)return
    clearTimeout(hoverTimer)
    hoverLabel.hidden=true;canvas.style.cursor=''
-   const ch=channels.get(hovered)
-   hovered=null
-   if(ch)ch.finish.emissiveIntensity=ch.level*.77
-   for(const [m,original] of restorations)m.material=original
-   restorations.clear()
-   wake()
+   hotPin?.wrap.classList.remove('hot');hotPin=null
+   fadeLight(focused,0);focused=null;hovered=null
+   wake(true)
  }
  function markHover(k,x,y){
-   if(hovered!==k){
+   if(hovered!==k||focused!==pointed){
      clearHover()
      if(!k)return
-     hovered=k
+     hovered=k;focused=pointed
      canvas.style.cursor='pointer'
      const ch=channels.get(k)
-     if(ch)ch.finish.emissiveIntensity=ch.level*.77+.22
-     else for(const m of groups[k==='left'||k==='right'?'caps':k].children){
-       if((k==='left'||k==='right')&&(m.geometry.attributes.position.getX(0)<0)!==(k==='left'))continue
-       restorations.set(m,m.material)
-       m.material=finishVariant(m.material)
-     }
+     fadeLight(focused,1)
+     hotPin=labels&&badges.find(item=>item.k===k&&!item.wrap.hidden&&
+       (!focused.side||focused.side===(item.pt.x<0?'-l':'-r')))||null
+     hotPin?.wrap.classList.add('hot')
      hoverLabel.textContent=parts[k]?.name||(ch?k.toUpperCase()+' · 按住':(k==='left'?'左摇杆':'右摇杆')+' · 拖动')
-     hoverTimer=setTimeout(()=>{if(hovered===k)hoverLabel.hidden=false},300)
-     wake()
+     if(!hotPin)hoverTimer=setTimeout(()=>{if(hovered===k)hoverLabel.hidden=false},370)
    }
    if(k){
-     hoverLabel.style.left=clamp(x+13,4,w-124)+'px'
-     hoverLabel.style.top=clamp(y+14,6,h-36)+'px'
+     const radius=clamp(presented*(k==='abxy'?4.2:k==='menu'?3.5:18),23,108)
+     focused.spot.set((x-w/2)/presented,(h/2-y)/presented,presented/radius)
+     if(!hotPin){
+       hoverLabel.style.left=(x>w-138?x-17:x+17)+'px'
+       hoverLabel.style.top=(y<45?y+18:y-39)+'px'
+       hoverLabel.style.translate=x>w-138?'-100%':'0'
+     }
+     wake(true)
    }
  }
  const faded=new Map(),subsets=new Map()
@@ -247,23 +293,32 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
  }
  function finishes(){
    clearHover()
+   for(const s of movingLight)s.level.x=0
+   movingLight.clear()
    for(const [m,mat] of faded)m.material=mat
    faded.clear()
+   springs(false)
    const adjacent=linked?mates(id):[]
+   for(const s of lights.values())s.level.z=linked?(s.part===id?1:adjacent.includes(s.part)?-1:0):0
    for(const k of ids){
      const thin=xray&&['face','back'].includes(k)||linked&&k!==id&&!adjacent.includes(k)||
        lens==='switch'&&!['bumper','key'].includes(k)||lens==='spring'&&['back','face','main'].includes(k)
      for(const m of groups[k].children){
        const contact=lens==='switch'&&(m.material.name.endsWith(' plunger')||m.material.name==='肩键 · 缓冲胶垫')
-       if(!thin&&!contact&&!(linked&&k===id))continue
+       if(contact)m.userData.light.level.z=1
+       if(!thin)continue
        faded.set(m,m.material)
-       m.material=finishVariant(m.material,thin)
+       m.material=ghostFinish(m.material)
      }
    }
-   springs(lens==='spring')
+   if(lens==='spring')springs(true)
  }
  const pointers=new Map(),turn=Q(),euler=new T.Euler(),temp=V(),boundsCenter=V()
- const wake=()=>{if(!frame)frame=requestAnimationFrame(draw)}
+ let layoutNeeded=true
+ function wake(lightOnly=false){
+   if(!lightOnly)layoutNeeded=true
+   if(!frame)frame=requestAnimationFrame(draw)
+ }
  function orbitQ(dx,dy){
    projected=false
    root.quaternion.premultiply(turn.setFromEuler(euler.set(dy,dx,0))).normalize()
@@ -379,7 +434,6 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    }
    surfacePointers.clear()
    socket(false)
-   if(old==='press')springs(false)
    seen=true;step=st.step;id=st.id;labels=st.labels;amount=id==='press'?0:+$('#spacing').value/100
    covered=!!st.covered
    linked=!!st.linked;xray=!!st.xray;lens=st.lens||'all'
@@ -475,8 +529,16 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
 
  let fullRes=1,quality=1,slow=0
  function draw(now){
-   frame=0;projected=false
+   frame=0
    if(w<=1||h<=1)return
+   updateLights(now)
+   // A reflection never moves the camera, screen-space pins or meshes.
+   if(!layoutNeeded){
+     renderer.render(scene,camera)
+     if(movingLight.size)wake(true)
+     return
+   }
+   layoutNeeded=false;projected=false
    const delta=prevTime?clamp(now-prevTime,1,48):16
    prevTime=now
    if(anim)transition(clamp((now-anim.time)/anim.duration,0,1))
@@ -511,8 +573,12 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    camera.left=-w/(2*presented);camera.right=-camera.left;camera.top=h/(2*presented);camera.bottom=-camera.top
    camera.updateProjectionMatrix()
    renderer.render(scene,camera)
-   if(!motion)placePins()
+   if(!motion){
+     placePins()
+     if(hoverPoint&&!hoverRequest)hoverCheck()
+   }
    if(running)wake()
+   else if(movingLight.size)wake(true)
  }
  let settle
  function settleLater(){
@@ -523,6 +589,7 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
  function resize(){
    const width=el.clientWidth,height=el.clientHeight
    if(!width||!height||w===width&&h===height)return
+   clearHover()
    w=width;h=height
    quality=1;fullRes=Math.min(window.devicePixelRatio||1,1.65,Math.sqrt(1600000/(w*h)))
    renderer.setPixelRatio(fullRes);renderer.setSize(w,h,false)
@@ -540,14 +607,20 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    if(snap||reduced)scale=desired
    settleLater();wake()
  }
- function hit(e){
-   const r=el.getBoundingClientRect()
-   rays.setFromCamera(new T.Vector2((e.clientX-r.left)/w*2-1,1-(e.clientY-r.top)/h*2),camera)
-   const hit=rays.intersectObjects(root.children.filter(g=>g.visible&&
-     (!xray||g!==groups.face&&g!==groups.back)&&
-     (lens!=='switch'||g===groups.bumper||g===groups.key||g===groups.triggers)&&
-     (lens!=='spring'||g!==groups.back&&g!==groups.face)),true)[0]
-   const m=hit?.object,k=m?.userData.part
+ const hits=[],rayPoint=new T.Vector2()
+ function hit(e,r=el.getBoundingClientRect()){
+   rays.setFromCamera(rayPoint.set((e.clientX-r.left)/w*2-1,1-(e.clientY-r.top)/h*2),camera)
+   hits.length=0
+   for(const part of ids){
+     const g=groups[part]
+     if(!g.visible||(xray||lens==='spring')&&(part==='face'||part==='back'))continue
+     if(lens==='switch'&&part!=='bumper'&&part!=='key'&&part!=='triggers')continue
+     for(const mesh of g.children)if(mesh.visible)mesh.raycast(rays,hits)
+   }
+   let first
+   for(const h of hits)if(!first||h.distance<first.distance)first=h
+   const m=first?.object,k=m?.userData.part
+   pointed=m?.userData.light||null
    if(id==='stick')return k==='caps'||k==='rings'?(m.geometry.attributes.position.getX(0)<0?'left':'right'):null
    if(id!=='press')return k
    if(k==='bumper')return m.name.includes(' LB · ')?'lb':m.name.includes(' RB · ')?'rb':null
@@ -589,7 +662,8 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    if(!hoverPoint||pointers.size||anim||auto||vx||vy||scale!==desired)return
    hoverTime=performance.now()
    const e=hoverPoint,r=el.getBoundingClientRect()
-   markHover(hit(e)||null,e.clientX-r.left,e.clientY-r.top)
+   hoverPoint=null
+   markHover(hit(e,r)||null,e.clientX-r.left,e.clientY-r.top)
  }
  el.onpointerleave=clearHover
  el.onpointermove=e=>{
@@ -637,8 +711,20 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    wake()
  }
  el.onpointercancel=el.onpointerup=el.onlostpointercapture=release
+ function disengage(){
+   clearHover()
+   for(const [pointer,key] of surfacePointers)onSurface(key,0,pointer)
+   surfacePointers.clear();pointers.clear();vx=vy=0
+   for(const s of sticks){
+     s.owner=null;s.keys=false
+     s.tx=s.ty=s.padX=s.padY=0
+   }
+   wake()
+ }
+ window.addEventListener?.('blur',disengage)
+ window.addEventListener?.('pagehide',disengage)
  return {
-   pose,reset,zoom,press,springs,stick,labels(v){labels=v;wake()},
+   pose,reset,zoom,press,springs,stick,labels(v){clearHover();labels=v;wake()},
    turn(dx,dy){finish();clearHover();vx=vy=0;activePreset(null);orbitQ(dx,dy);wake()},
    inspect(which){
      finish()
@@ -651,7 +737,7 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
      else if(id)reset()
      else wake()
    },
-   cover(show){if(id!=='press')return;finish();covered=show;arrange(step,amount);wake()},
+   cover(show){if(id!=='press')return;clearHover();finish();covered=show;arrange(step,amount);wake()},
    orbit(v){if(auto===v)return;clearHover();auto=v;vx=vy=0;if(v)activePreset(null);wake()},
    preset(d){reset(d==='front'?Q():d==='back'?spin(0,pi,0):spin(pi/2,0,0),d)},
    clasp(f){
@@ -661,6 +747,6 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
      amount=f
      start(root.quaternion.clone(),step,from,f,790)
    },
-   expand(f){finish();amount=f;expanding=true;settleLater();wake()}
+   expand(f){clearHover();finish();amount=f;expanding=true;settleLater();wake()}
  }
 }

@@ -6,7 +6,8 @@
 #loading.ready{opacity:0}
 #fallback{transition:opacity .21s ease-out,display .21s allow-discrete}
 #fallback[hidden]{opacity:0}
-#hoverName{position:absolute;pointer-events:none;z-index:3;font-size:12px;color:white;background:#17221fee;padding:7px 11px;white-space:nowrap;border-radius:10px;animation:in .14s ease-out}
+#hoverName{position:absolute;pointer-events:none;z-index:3;font-size:12px;font-weight:550;color:#25312a;background:#fffffff5;box-shadow:0 2px 9px #11271b22;padding:6px 11px;white-space:nowrap;border-radius:18px;animation:appear .15s ease-out}
+@keyframes appear{from{opacity:0;transform:translateY(2px)}to{opacity:1;transform:none}}
 #plot canvas{display:block}
 #mechanics[aria-expanded=true]{color:#fff;background:var(--blue)}
 #demos{position:absolute;right:calc(50% - min(21vw,246px));top:calc(100% - 6px);width:205px;padding:7px;border-radius:18px;box-shadow:0 12px 44px #15332829;background:white;animation:in .23s var(--ease)}

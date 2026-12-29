@@ -103,6 +103,11 @@ const events=[]
          assert(magnets.every(m=>m.matrix.elements[6]<-.12))
          element.onpointercancel(fingers[3]);element.onlostpointercapture(fingers[1]);rest()
          assert.deepEqual([...holds.values()],['lt','rb'])
+         const shells=visible().flatMap(g=>g.children).filter(m=>['扳机 · 深绿','肩键 · 橄榄绿'].includes(m.material.name))
+         for(const key of ['LT','LB','RB','RT']){
+           const cap=shells.find(m=>m.name.includes(' '+key+' · '))
+           assert.equal(cap.userData.light.level.y,Number(key==='LT'||key==='RB'))
+         }
          assert(lt.matrix.elements[6]<-.12&&rt.matrix.elements[6]===0&&rb.matrix.elements[1]<-.02&&lb.matrix.elements[1]===0)
          for(const f of fingers)element.onpointerup(f)
          rest()
@@ -199,11 +204,19 @@ const events=[]
  go(0)
  const point=root.position.clone().set(-44,18,24).applyMatrix4(root.matrixWorld).project(camera)
  const p={pointerId:1,clientX:(point.x+1)*element.clientWidth/2,clientY:(1-point.y)*element.clientHeight/2,timeStamp:current}
+ const finishes=hats.map(m=>[m.material,m.material.emissive.getHex()])
  element.onpointermove({...p,pointerType:'mouse',buttons:0})
  await new Promise(resolve=>setTimeout(resolve,60));rest()
  assert.equal(element.children[0].style.cursor,'pointer')
  assert.equal(controls['#hoverName'].textContent,'摇杆帽')
+ assert.notEqual(controls['#hoverName'].hidden,false)
+ for(const [i,m] of hats.entries()){
+   assert.equal(m.userData.light.level.x,Number(m.geometry.attributes.position.getX(0)<0))
+   assert.equal(m.material,finishes[i][0])
+   assert.equal(m.material.emissive.getHex(),finishes[i][1])
+ }
  element.onpointerleave();rest()
+ assert(hats.every(m=>m.userData.light.level.x===0))
  assert.equal(element.children[0].style.cursor,'')
  element.onpointerdown(p);element.onpointerup({...p,type:'pointerup'});rest()
  assert.deepEqual(events,['caps'])
