@@ -165,7 +165,7 @@ export function addBody(part){
   for(const [x,y,w,z] of [[25,18,5.62,9.34],[7.93,30.7,1.52,11.32],[13.02,30.7,1.58,9.3]])
     seatRoot(block(front,forest,s*x,y,(z+13.8)/2,w,.63,13.8-z,.07),13.8)
   motorSeat(front,s)
-  for(const [x,y,z,angle] of [[10,-26.388,2.382,-.015],[72.03,6,-1.6,1.759],
+  for(const [x,y,z,angle] of [[10,-26.388,data.bridgeZ,-.015],[72.03,6,-1.6,1.759],
       [74.463,-8.94,-1.6,1.701],[76.083,-28,-2.962,1.606],
       [75.692,-42.182,-7.16,1.456],[59.083,-63.394,-12.411,.165]])
     latch(front,back,s*x,y,z,s*angle)

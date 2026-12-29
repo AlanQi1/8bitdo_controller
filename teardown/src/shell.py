@@ -20,13 +20,17 @@ def channel(x,y,w,h,r):
 def sat(x):
     t=np.clip(x,0,1)
     return t*t*(3-2*t)
+# Photos 03, 11 and 12 show a straight parting line across the grip bridge.
+# Both mouldings and the two central snap seats use this same plane.
+bridge_z=7.875
 def seam(x,y):
     # The top-centre step places the full Type-C opening in the rear case.
     neck=4.30*sat((12-abs(x))/4)*sat((y-34)/5)
-    # Keep the full headset aperture in the rear lip. Blend back into
-    # the original seam before reaching the neighbouring snap hooks.
-    neck+=4.25*sat((8.7-abs(x))/4.2)*sat((-y-20)/5.5)
-    return neck-1.6-11*sat((-y-17)/50)+5*sat((-y-13)/13)*sat((60-abs(x))/22)
+    side=neck-1.6-11*sat((-y-17)/50)+5*sat((-y-13)/13)*sat((60-abs(x))/22)
+    # Only turn down at the inner grip radii. The headset bore has no
+    # influence on the seam height, outer skin or split between the halves.
+    bridge=sat((49-abs(x))/18)*sat((-y-14)/8)
+    return side+(bridge_z-side)*bridge
 def front_lip(x,y):
     # Front shoulder rockers enter two separate radiused slots in the top rim.
     a=abs(x)
@@ -309,7 +313,7 @@ def make(front):
     remap[rim]=len(v)+np.arange(len(rim))
     F[2*len(f):]=remap[F[2*len(f):]]
     return np.concatenate((v,v[rim])),F,shading
-data={}
+data={'bridgeZ':bridge_z}
 for flag,name in [(True,'face'),(False,'back')]:
     v,f,shading=make(flag)
     assert len(v)<65536

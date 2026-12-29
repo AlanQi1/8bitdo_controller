@@ -46,6 +46,29 @@ for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
   checked++
 }
 
+// Probe the actual mouldings independently. At each station, find the
+// exterior wall then measure both mating faces just inside the rolled lip.
+const edgeRay=new Raycaster(V(),V(),0,32)
+const sample=(group,x,y,z,dy,dz)=>{
+  edgeRay.ray.origin.set(x,y,z)
+  edgeRay.ray.direction.set(0,dy,dz)
+  const [hit]=edgeRay.intersectObject(group,true)
+  assert.ok(hit,'missing lower wall or mating face at x='+x)
+  return hit.point
+}
+const heights=[]
+for(let x=-30;x<=30;x++){
+  const y=sample(groups.back,x,-32,-.6,1,0).y+.45
+  const front=sample(groups.face,x,y,-1,0,1).z
+  const rear=sample(groups.back,x,y,14,0,-1).z
+  assert(Math.abs(front-rear)<.008,'lower seam mismatch at x='+x)
+  assert(rear>3.08+3.28,'jack breaks through lower seam')
+  heights.push(rear)
+}
+const deviation=Math.max(...heights)-Math.min(...heights)
+assert(deviation<.008,'raised section along headset seam')
+console.log('Flat lower seam verified at',heights.length,'stations. Height range',deviation.toFixed(4))
+
 // Sight along the headset axis from the lower edge. A closed case wall
 // could pass a component intersection test while blocking the entire plug.
 const probe=new Raycaster(V(),V(0,1,0),0,25)
@@ -56,6 +79,7 @@ for(let j=0;j<36;j++){
     const [hit]=probe.intersectObject(root,true)
     assert.ok(hit,'missing wall behind headset jack')
     const y=hit.point.y
+    assert.equal(hit.object.userData.part||hit.object.parent.name,r<=1.93?'main':'back','incorrect surface at headset bore')
     if(r<=1.75)assert(y>-11.3 && y<-10.4,'blocked jack bore at '+y)
     else if(r<2)assert(y>-23.2 && y<-23,'misaligned jack rim at '+y)
     else assert(y>-26.6 && y<-26,'missing lower shell at '+y)
