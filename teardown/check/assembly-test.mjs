@@ -1,6 +1,7 @@
 // Check the source and decoded models independently. Tight clearances in
 // the key tracks can disappear when a vertex is quantized for the viewer.
 import assert from 'node:assert/strict'
+import {Raycaster} from 'three'
 import {readFileSync} from 'node:fs'
 import {decode} from '../src/decode.js'
 import {model} from '../src/model.js'
@@ -44,6 +45,23 @@ for(let i=0;i<ids.length;i++)for(let j=i+1;j<ids.length;j++){
   })
   checked++
 }
+
+// Sight along the headset axis from the lower edge. A closed case wall
+// could pass a component intersection test while blocking the entire plug.
+const probe=new Raycaster(V(),V(0,1,0),0,25)
+for(let j=0;j<36;j++){
+  const theta=2*Math.PI*j/36
+  for(const r of [0,.88,1.75,1.93,3.6]){
+    probe.ray.origin.set(r*Math.cos(theta),-32,3.08+r*Math.sin(theta))
+    const [hit]=probe.intersectObject(root,true)
+    assert.ok(hit,'missing wall behind headset jack')
+    const y=hit.point.y
+    if(r<=1.75)assert(y>-11.3 && y<-10.4,'blocked jack bore at '+y)
+    else if(r<2)assert(y>-23.2 && y<-23,'misaligned jack rim at '+y)
+    else assert(y>-26.6 && y<-26,'missing lower shell at '+y)
+  }
+}
+console.log('Verified 3.5 mm jack, rim and rear shell at 36 angles.')
 
 // Each separate light-emitting die must be outside the metal frame, near
 // its respective guide and in a different 30-degree sector (photos 13/21).

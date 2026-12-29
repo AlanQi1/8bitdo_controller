@@ -304,20 +304,22 @@ function usbSocket(b) {
 }
 function interfaces(b) {
   usbSocket(b);
-  // 3.5 mm headset socket at the opposite edge.
+  // 3.5 mm CTIA headset jack at the grip edge. Its axis at x=0, z=3.08
+  // meets the round opening on the rear shell in photo 03.
+  const boreRadius=1.81;
   const barrel=new T.Shape();
   barrel.absarc(0,0,2.26,0,TAU);
   for(const [s,m,d,y] of [[rect(0,0,6.54,4.76,.27),dark,11.1,-16.665],
                            [rect(0,0,6.5,4.73,.12),steel,.28,-22.355],
                            [barrel,dark,.58,-22.785]]) {
-    s.holes.push(circle(0,0,1.73));
+    s.holes.push(circle(0,0,boreRadius));
     b.place(solid(s,d,18).rotateX(Math.PI/2),m,0,y,3.08);
   }
   b.box(dark,0,-10.763,3.08,6.54,.705,4.76,.14);
   const clip=outline([[-3.21,-22.24,.11],[-1.33,-22.24,.08],[-1.33,-20.88,.1],
     [1.33,-20.88,.1],[1.33,-22.24,.08],[3.21,-22.24,.11],[3.21,-19.4,.12],[-3.21,-19.4,.12]]);
   b.place(solid(clip,.23,3),brass,0,0,5.565);
-  b.place(new T.RingGeometry(1.73,2.04,36).rotateX(Math.PI/2),brass,0,-23.084,3.08);
+  b.place(new T.RingGeometry(boreRadius,2.04,36).rotateX(Math.PI/2),brass,0,-23.084,3.08);
   for(let i=0;i<3;i++)for(const k of both)b.box(tin,k*3.5,-12.3-3.9*i,1.08,1.37,1.24,.71);
   flatSocket(b,19,-.7);
   for(const k of both) {

@@ -23,6 +23,9 @@ def sat(x):
 def seam(x,y):
     # The top-centre step places the full Type-C opening in the rear case.
     neck=4.30*sat((12-abs(x))/4)*sat((y-34)/5)
+    # Keep the full headset aperture in the rear lip. Blend back into
+    # the original seam before reaching the neighbouring snap hooks.
+    neck+=4.25*sat((8.7-abs(x))/4.2)*sat((-y-20)/5.5)
     return neck-1.6-11*sat((-y-17)/50)+5*sat((-y-13)/13)*sat((60-abs(x))/22)
 def front_lip(x,y):
     # Front shoulder rockers enter two separate radiused slots in the top rim.
@@ -144,42 +147,58 @@ def make(front):
     def append(p):
         i=sum(map(len,positions));positions.append(p)
         return np.arange(i,i+len(p))
-    def port_cutout(I,A,C):
-        # The connector is mounted to 82CF MAIN. Only the flared, through
-        # cable guide remains in the rear moulding when it is removed.
-        # Work in XZ on the centre part of the top wall, not on its outer skin.
-        window=(abs(edge[:,0])<7.8)&(edge[:,1]>40)
+    def port_cutout(I,A,C,headset=False):
+        # Photo 03: the rear moulding carries both openings. Both sockets
+        # stay on the PCB. The headset jack faces -Y, the USB-C faces +Y.
+        window=((abs(edge[:,0])<4.4)&(edge[:,1]<-26) if headset else
+                (abs(edge[:,0])<7.8)&(edge[:,1]>40))
         order=np.where(window)[0]
         order=order[np.argsort(edge[order,0])]
         x_outer,y_outer=edge[order].T
         x_inner,y_inner=inner[order].T
         assert np.all(np.diff(x_inner)>0)
-        zc=-2.34
-        def oval(c,r,depth,internal=False):
-            angle=np.linspace(-np.pi/2,np.pi/2,37)
-            xx=c+r*np.cos(angle);zz=r*np.sin(angle)
-            flat=np.linspace(c,-c,17)[1:-1]
-            x=np.r_[xx,flat,-xx,-flat]
-            z=zc+np.r_[zz,flat*0+r,-zz,flat*0-r]
-            if internal:
-                y=np.interp(x,x_inner,y_inner)-depth
-            else:
-                y=np.interp(x,x_outer,y_outer)-depth
-            return append(arr(x,y,z))
-        # Progressively round the entrance, then step down at the seat.
-        # The last rings wrap back along the outside of the internal guide.
-        rings=[oval(c,r,d) for c,r,d in [
-            (3.23,3.53,0),(3.23,3.438,.012),(3.23,3.334,.051),
-            (3.23,3.245,.128),(3.23,3.196,.224),(3.23,3.18,.33),
-            (3.12,3.05,4.35),(3.12,3.026,4.46),(3.12,2.93,4.53),
-            (3.12,2.84,4.54),(2.93,2.23,4.54),(2.93,2.133,4.58),
-            (2.93,2.062,4.66),(2.93,2.04,4.76),(2.93,2.04,5.32),
-            (2.93,2.068,5.44),(2.93,2.15,5.53),(2.93,2.25,5.56),
-            (3.12,3.44,5.56),(3.12,3.55,5.53),(3.12,3.64,5.44),
-            (3.12,3.67,5.33)]]
-        rings.extend(oval(3.12,r,d,True) for r,d in [
-            (3.74,.27),(3.77,.134),(3.87,.036),(4.0,0)])
-        for start,end in zip(rings,rings[1:]):join(end,start)
+        if headset:
+            # Flared lead-in and a short guide ending before the socket.
+            # Use the same bore axis as the jack in pcb.js.
+            angle=np.linspace(0,2*np.pi,72,endpoint=False)
+            def bore(r,depth,internal=False):
+                x=r*np.cos(angle)
+                wall=np.interp(x,x_inner,y_inner) if internal else np.interp(x,x_outer,y_outer)
+                return append(arr(x,wall+depth,3.08+r*np.sin(angle)))
+            rings=[bore(r,d) for r,d in [
+                (2.88,0),(2.76,.024),(2.65,.089),(2.57,.2),
+                (2.53,.34),(2.46,1.53),(2.4,2.58),(2.42,2.67),
+                (2.53,2.74),(2.81,2.74),(2.94,2.65),(2.99,2.53)]]
+            rings.extend(bore(r,d,True) for r,d in [(3.03,.24),(3.08,.10),(3.18,.03),(3.28,0)])
+        else:
+            zc=-2.34
+            def oval(c,r,depth,internal=False):
+                angle=np.linspace(-np.pi/2,np.pi/2,37)
+                xx=c+r*np.cos(angle);zz=r*np.sin(angle)
+                flat=np.linspace(c,-c,17)[1:-1]
+                x=np.r_[xx,flat,-xx,-flat]
+                z=zc+np.r_[zz,flat*0+r,-zz,flat*0-r]
+                if internal:
+                    y=np.interp(x,x_inner,y_inner)-depth
+                else:
+                    y=np.interp(x,x_outer,y_outer)-depth
+                return append(arr(x,y,z))
+            # Progressively round the entrance, then step down at the seat.
+            # The last rings wrap back along the outside of the internal guide.
+            rings=[oval(c,r,d) for c,r,d in [
+                (3.23,3.53,0),(3.23,3.438,.012),(3.23,3.334,.051),
+                (3.23,3.245,.128),(3.23,3.196,.224),(3.23,3.18,.33),
+                (3.12,3.05,4.35),(3.12,3.026,4.46),(3.12,2.93,4.53),
+                (3.12,2.84,4.54),(2.93,2.23,4.54),(2.93,2.133,4.58),
+                (2.93,2.062,4.66),(2.93,2.04,4.76),(2.93,2.04,5.32),
+                (2.93,2.068,5.44),(2.93,2.15,5.53),(2.93,2.25,5.56),
+                (3.12,3.44,5.56),(3.12,3.55,5.53),(3.12,3.64,5.44),
+                (3.12,3.67,5.33)]]
+            rings.extend(oval(3.12,r,d,True) for r,d in [
+                (3.74,.27),(3.77,.134),(3.87,.036),(4.0,0)])
+        for start,end in zip(rings,rings[1:]):
+            if headset:join(start,end)
+            else:join(end,start)
         v=np.concatenate(positions)
         for lower,upper,opening,flip in [(I,A,rings[0],False),(I+n,C,rings[-1],True)]:
             boundary=np.r_[lower[order],upper[order[::-1]]]
@@ -191,7 +210,7 @@ def make(front):
             tri=sh.constrained_delaunay_triangles(region)
             for face in sh.get_parts(tri):
                 ids=[lookup[point] for point in list(face.exterior.coords)[:3]]
-                if sh.is_ccw(face.exterior)==flip:ids=ids[::-1]
+                if sh.is_ccw(face.exterior)==(flip!=headset):ids=ids[::-1]
                 faces.append(np.asarray(ids)[None,:])
         # Preserve concave transition normals on the inside face of the wall.
         return ~(window&np.roll(window,-1))
@@ -263,7 +282,10 @@ def make(front):
                 h=z[index]+d*rise-sign*radius*(1-np.cos(theta))
                 seq.append(append(arr(*(loop+d*radial).T,h)))
             seq.append(index+n)
-        keep=port_cutout(index,sideA,sideC) if j==0 and not front else None
+        keep=None
+        if j==0 and not front:
+            keep=port_cutout(index,sideA,sideC)
+            keep &= port_cutout(index,sideA,sideC,headset=True)
         for slot,(a,b) in enumerate(zip(seq,seq[1:])):
             walls(a,b,not rev,keep if slot in (0,3) else None)
     if not front:port_gussets()

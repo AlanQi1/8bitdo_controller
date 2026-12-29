@@ -71,6 +71,8 @@ node check/clearance-test.mjs
 
 肩键和磁臂参考 [82CF 同款实拆 5 分 45 秒](https://www.youtube.com/watch?v=698EVpWD8YY&t=345s)及[6 分 04 秒](https://www.youtube.com/watch?v=698EVpWD8YY&t=364s)，霍尔扳机和纽扣马达类型见[八位堂产品页](https://www.8bitdo.cn/ultimate-c-wired-controller-xbox/)。弹簧在内侧轴端的安装方式参考 [iFixit 同系列 Ultimate 蓝牙版第 9 步](https://www.ifixit.com/Guide/Disassembling+8BitDo+Ultimate+Bluetooth+Controller/197755)。82CF 实拍未完全露出两条簧脚，圈数、落点、预紧和行程均为示意。扳机和肩键的展示转角分别为 7.5°、1.6°。网页展示的是按压运动，GLB 保留整机展开动画。
 
+按握持方向看，主板下沿中央的黑色方座为 3.5 mm CTIA 耳麦插座，上沿的 USB-C 用于有线连接与供电。实拍 13 的板子旋转了 180°，耳麦插座位于照片顶部。实拍 03 可见白色后壳的下沿圆孔。接口用途见[八位堂官方规格](https://www.8bitdo.com/ultimate-c-wired-controller-xbox/)。
+
 摇杆的金属框外各有 12 颗贴片 LED，数量来自实拍 13。实拍 21 可见圆形出光窗与内部键合线，实拍 22 可见轴座旁的按压开关。[八位堂产品页](https://www.8bitdo.com/ultimate-c-wired-controller-xbox/)列出了 RGB 灯环。网页里的灯效用于说明导光关系，未测量原机亮度或控制时序。
 
 模型按照片比例重建。键帽与导向槽、马达座、胶垫、螺纹和电路板的局部尺寸均为展示估算，不能用于加工。运行 `npm test` 会分别检查源模型与网页解码模型的 275 对装配关系和两圈灯位。前后壳共用的合缝面不参与该项检查，摇杆模组与主板允许在焊接面接触。需要修改壳体曲面时，安装 NumPy、SciPy 和 Shapely 2.1 以上版本，运行 `python src/shell.py` 后重新构建。
