@@ -3,9 +3,10 @@ import surfaces from './surfaces.json' with {type:'json'}
 
 // Sample the actual moulded interior, including the slope of each grip.
 // The lookup and all the sweeps run only during mesh generation.
-function lining() {
+export function lining(which='back') {
+  const facing=which==='back'?1:-1
   const buffer = s => Uint8Array.from(atob(s), c=>c.charCodeAt(0)).buffer
-  const p = new Int16Array(buffer(surfaces.back[0])), t = new Uint16Array(buffer(surfaces.back[1]))
+  const p = new Int16Array(buffer(surfaces[which][0])), t = new Uint16Array(buffer(surfaces[which][1]))
   const cell=(x,y)=>Math.floor(x/3) + 100*Math.floor(y/3)
   const cells = new Map()
   for (let i=0;i<t.length;i+=3) {
@@ -14,7 +15,7 @@ function lining() {
     const x1=p[B]/256,y1=p[B+1]/256,x2=p[C]/256,y2=p[C+1]/256
     const ax=x1-x0,ay=y1-y0,bx=x2-x0,by=y2-y0
     const det=ax*by-ay*bx
-    if (det<1e-6) continue
+    if (facing*det<1e-6) continue
     const face={x0,y0,z0,ax:ax/det,ay:ay/det,bx:bx/det,by:by/det,az:p[B+2]/256-z0,bz:p[C+2]/256-z0}
     const xMax=Math.floor(Math.max(x0,x1,x2)/3),yMax=Math.floor(Math.max(y0,y1,y2)/3)
     for(let u=Math.floor(Math.min(x0,x1,x2)/3);u<=xMax;u++)
@@ -29,9 +30,9 @@ function lining() {
     for(const f of cells.get(cell(x,y))||[]){
       const dx=x-f.x0,dy=y-f.y0
       const u=dx*f.by-dy*f.bx,v=dy*f.ax-dx*f.ay
-      if(u>=-1e-6&&v>=-1e-6&&u+v<=1.000001) support=Math.max(support,f.z0+u*f.az+v*f.bz)
+      if(u>=-1e-6&&v>=-1e-6&&u+v<=1.000001) support=Math.max(support,facing*(f.z0+u*f.az+v*f.bz))
     }
-    return support
+    return facing*support
   }
 }
 
@@ -86,7 +87,7 @@ export function addRibs(back,{put,milk}) {
   }
 
   function tube(x,y,z,r,ri){
-    const n=28,v=[],idx=[]
+    const n=40,v=[],idx=[]
     const rim=[
       [r+.43,-.23],[r+.39,.04],[r+.22,.16],[r+.14,.4],
       [r,z-.17],[r-.025,z-.071],[r-.105,z-.012],[r-.17,z],
@@ -137,8 +138,8 @@ export function addRibs(back,{put,milk}) {
     // Shallow curved stop below the eccentric, with a return and two wings.
     for(const side of [-1,1]){
       const path=[]
-      for(let i=-5;i<=5;i++){
-        const u=i*1.12
+      for(let i=-9;i<=9;i++){
+        const u=i*5.6/9
         path.push([57.5+u,-36.2+.18*u+.031*u*u+side*1.42,-19.52])
       }
       rib('握把弧形限位座',path,.69)
@@ -147,7 +148,8 @@ export function addRibs(back,{put,milk}) {
       rib('限位座侧撑',[[x,y,-20.31],[x+3.28*side,y+.38*side,-26.45]],.62)
     }
     for(const [x,y,xx,yy] of [[62.7,-53,57.38,-53],[65.26,-50.4,65.19,-46.91],[67.91,-53,69.54,-53]]){
-      rib('底端螺柱加强筋',[[x,y,-18.73],[xx,yy,Math.max(floor(xx*s,yy)+.69,-28.4)]],.7)
+      rib('底端螺柱加强筋',[[x,y,-18.73],[x+.12*(xx-x),y+.12*(yy-y),-18.88],
+        [xx,yy,Math.max(floor(xx*s,yy)+.69,-28.4)]],.7)
     }
   }
 }

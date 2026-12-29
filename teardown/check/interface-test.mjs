@@ -690,7 +690,15 @@ for(const theme of ['装配','手感','布局','反馈']){
       assert(l[name].length>8&&!l[name].includes('？'))
     }
     assert.ok(l.compare!==k&&parts[l.compare])
+    const hasBoard=k==='rings'||k==='sticks'
+    assert.equal($('#boardProof').hidden,!hasBoard)
+    if(hasBoard){
+      click('#boardProof');assert($('#gallery').open)
+      assert.equal($('#large').alt,captions[12])
+      key('b');assert(!$('#study').hidden)
+    }
     click('#proof');assert($('#gallery').open)
+    if(hasBoard)assert.equal($('#large').alt,captions[k==='rings'?20:21])
     key('b');assert(!$('#study').hidden)
     const memo=$('#memo')
     memo.value='<input> '+k;memo.oninput()

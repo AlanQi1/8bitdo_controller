@@ -94,7 +94,7 @@ aside{padding:0 clamp(24px,3.15vw,84px);background:var(--shell);container:page /
 /* Keep the material visible and operable alongside a lesson. */
 #study{position:absolute;z-index:3;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);background:var(--shell);animation:pageIn .34s var(--ease) both}
 @keyframes pageIn{from{opacity:.4;transform:translateX(18px)}}
-.studyHead,.folio h3,.save,#compare,.save button,#proof,#compare button{display:flex;align-items:center;gap:8px}
+.evidence,.evidence button,.studyHead,.folio h3,.save,#compare,.save button,#proof,#compare button{display:flex;align-items:center;gap:8px}
 .studyHead{justify-content:space-between;padding:clamp(12px,2.5dvh,30px) 8%;border-bottom:1px solid var(--hair);color:#235b43}
 #closeStudy{border-radius:50%;background:#e3ebe1;height:35px;width:35px}
 #closeStudy:hover{background:#d2dfce}
@@ -103,12 +103,13 @@ aside{padding:0 clamp(24px,3.15vw,84px);background:var(--shell);container:page /
 .folio p{font-weight:400;font-size:clamp(14px,3.78cqw,18px);line-height:1.73;color:#364b43;text-wrap:pretty}
 #principle{margin:12px 0 0;font-size:clamp(15px,4cqw,20px);color:#20372d}
 .folio h3,.folio label{margin:clamp(14px,2.6dvh,26px) 0 6px;color:var(--blue);font-size:15px;font-weight:650;justify-content:space-between}
-#proof,#compare button,.save button{gap:5px;font-size:13px;font-weight:600;color:var(--blue)}
-#proof svg,#compare svg,.save svg,#lessons svg{width:16px;height:16px}
+.evidence button,#compare button,.save button{gap:5px;font-size:13px;font-weight:600;color:var(--blue)}
+.evidence svg,#compare svg,.save svg,#lessons svg{width:16px;height:16px}
 #compare{margin:14px 0 22px;gap:8px;flex-wrap:wrap}
 #compare button{padding:11px;background:#e2eddf;border-radius:9px}
 #compare button:hover{background:#d3e8d2}
-#proof:hover,.save button:not(:disabled):hover{text-decoration:underline;text-underline-offset:4px}
+.evidence button{min-height:28px}
+.evidence button:hover,.save button:not(:disabled):hover{text-decoration:underline;text-underline-offset:4px}
 .folio label{display:block;padding-top:18px;border-top:1px solid var(--hair)}
 #memo{font:inherit;font-size:14px;line-height:1.6;min-height:85px;resize:vertical;width:100%;border-radius:10px;border:1px solid #cfd8cc;background:#fffefa;padding:12px;color:inherit;caret-color:var(--blue)}
 .save{justify-content:space-between;color:var(--muted);font-size:12px;line-height:1.5;gap:12px}

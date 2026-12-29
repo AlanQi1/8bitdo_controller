@@ -48,7 +48,7 @@ publish('index.html')
 if (!checkout) {
   // Include only source dependencies of the viewer, mesh packer and GLB exporter.
   // Never mirror the workspace, raw reference material or generated check files.
-  const sources = new Set(['index.html', 'style.css', 'app.js', 'webmesh.mjs', 'export.mjs',
+  const sources = new Set(['index.html', 'style.css', 'app.js', 'webmesh.mjs', 'export.mjs', 'shell.py',
     'favicon.svg', 'favicon.ico', 'share.jpg'])
   for (const file of ['extras.css', 'gallery.css', 'field.css']) {
     if (fs.existsSync(path.join(here, 'src', file))) sources.add(file)
@@ -64,7 +64,7 @@ if (!checkout) {
   }
   for (const file of ['build.cjs', 'sync-site.cjs', 'package.json', 'package-lock.json']) copy(file, 'teardown/' + file)
   const tests = ['smoke.cjs', 'interface-test.mjs', 'pad-test.mjs', 'trigger-fit.mjs',
-    'mesh-contacts.mjs', 'bumper-motion.mjs', 'clearance-test.mjs', 'decode-test.mjs']
+    'assembly-test.mjs', 'mesh-contacts.mjs', 'bumper-motion.mjs', 'clearance-test.mjs', 'decode-test.mjs']
   for (const file of ['screw-test.mjs', 'stick-test.mjs', 'gallery-test.mjs']) {
     if (fs.existsSync(path.join(here, 'check', file))) tests.push(file)
   }

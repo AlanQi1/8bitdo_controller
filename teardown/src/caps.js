@@ -100,6 +100,15 @@ function deform(mesh, height, edge) {
   return mesh;
 }
 
+// Sample the same crown for a turned key and its thin second-colour insert.
+function crown(radius, height, curvature, steps = 5) {
+  const sag=(x,y)=>-curvature*(x*x+y*y);
+  const profile=Array.from({length:steps+1},(_,i)=>{
+    const r=radius*(1-i/steps);
+    return [r,height+sag(r,0)];
+  });
+  return {profile, sag};
+}
 // Contact faces are drawn as solids, including the two counters of B.
 function glyph(letter) {
   if (letter==='X') return path([[-2.28,2.91],[-1.29,2.91],[0,.75],[1.34,2.91],[2.29,2.91],[.51,.05],[2.38,-2.91],[1.35,-2.91],[0,-.7],[-1.36,-2.91],[-2.34,-2.91],[-.5,.04]]);
@@ -123,47 +132,55 @@ function glyph(letter) {
 
 function actionKeys(p, m) {
   const keys = [['Y',0,10.5,0],['X',-10.5,0,.25],['A',0,-10.5,-.22],['B',10.5,0,.85]];
+  const top=crown(4.03,17.8,.014);
   for (const [letter,dx,dy,index] of keys) {
     const g=mount(p,'键帽 '+letter,44+dx,18+dy);
-    turn(g,m.gloss,[[0,5.02],[4.96,5.02],[5.18,5.18],[5.21,15.81],[5.17,16.4],
-      [5.06,16.88],[4.84,17.26],[4.53,17.55],[4.13,17.73],[3.64,17.8],[0,17.8]],56);
-    // Opposing tabs stop the caps rotating in their open-sided guides.
-    for (const a of [index,index+Math.PI])
-      brick(g,m.black,5.57*Math.sin(a),5.57*Math.cos(a),6.1,2.6,2.15,2.16,.23,-a);
-    band(g,m.black,3.28,4.36,4.61,5.07,.1);
-    band(g,m.black,0,2.67,4.48,5.08,.15);
-    cut(g,m.ink,glyph(letter),17.784,17.842,.008);
+    turn(g,m.gloss,[[0,7.09],[4.79,7.09],[5.12,7.19],[5.21,7.39],[5.21,15.8],[5.18,16.28],
+      [5.09,16.69],[4.93,17.02],[4.68,17.29],[4.38,17.47],...top.profile],56);
+    // The two indexing ears visible on the loose keys in 08 and 12 are
+    // offset by about a quarter turn. Their roots merge into the lower skirt.
+    for (const a of [index,index+Math.PI/2])
+      brick(g,m.black,5.53*Math.sin(a),5.53*Math.cos(a),6.09,2.25,2.16,2.08,.24,-a);
+    turn(g,m.black,[[0,4.48],[2.42,4.48],[2.63,4.57],[2.76,4.78],[2.76,6.48],
+      [2.93,6.63],[4.01,6.63],[4.16,6.49],[4.23,4.78],[4.4,4.61],[4.95,4.61],
+      [5.12,4.78],[5.16,7.18],[0,7.18]],40);
+    deform(cut(g,m.ink,glyph(letter),17.767,17.837,.008),top.sag,1.08);
   }
 }
 
 function thumb(g,m) {
   // Hollow rotating skirt, shaft socket and elastomer overmould.
-  turn(g,m.skirt,[[2.28,14.65],[2.28,11.4],[3.07,11.4],[3.24,11.57],[3.43,14.38],
-    [5,14.06],[7.8,13.18],[9.4,12.14],[10.53,10.98],[11.78,8.54],[12.03,7.2],
-    [12.89,7.2],[12.94,7.62],[12.46,9.52],[11.46,11.44],[10.18,12.96],[8.48,14.23],
-    [6.67,15.07],[5.14,15.67],[4.67,16.14],[4.53,17.62],[4.84,18.08],[6.85,18.63],
+  turn(g,m.skirt,[[2.28,14.65],[2.28,11.65],[2.48,11.4],[3.07,11.4],[3.24,11.57],[3.43,14.38],
+    [5,14.06],[7.8,13.18],[9.4,12.14],[10.53,10.98],[11.66,8.54],[11.85,7.2],
+    [12.51,7.2],[12.56,7.62],[12.27,9.52],[11.46,11.44],[10.18,12.96],[8.48,14.23],
+    [6.67,15.07],[5.14,15.67],[4.67,16.14],[4.53,16.49],[4.53,17.62],[4.64,17.9],[4.84,18.08],[6.85,18.63],
     [8.24,19.21],[8.4,19.97],[0,19.97],[0,14.65],[2.28,14.65]],64);
-  turn(g,m.grip,[[0,19.45],[7.59,19.45],[8.2,19.57],[8.81,19.89],[9.12,20.25],
-    [9.26,20.86],[9.26,22.17],[9.18,22.6],[8.95,23.11],[8.53,23.58],[8,23.89],
-    [7.47,24],[7.04,23.95],[6.73,23.82],[6.58,23.68],[6.47,23.48],[6.24,23.46],
-    [6.06,23.58],[5.75,23.59],[5.03,23.44],[4.22,23.28],[3.41,23.17],[2.1,23.07],[0,23]],72);
-  // Four rows of staggered, individually faceted ridges around the thumb rim.
-  const verts=[], faces=[], uv=[], n=65;
-  for (let j=0;j<4;j++) {
+  // Use the same section for the grip and each row of diamonds. At the
+  // shoulder the teeth turn upwards with the rubber instead of floating.
+  const shoulder=[[8.97,20.04],[9.18,20.42],[9.26,20.86],[9.26,21.37],
+    [9.26,21.88],[9.23,22.37],[9.09,22.84],[8.82,23.28]];
+  const n=72;
+  turn(g,m.grip,[[0,19.45],[7.59,19.45],[8.2,19.57],[8.81,19.89],...shoulder,
+    [8.53,23.58],[8,23.89],[7.47,24],[7.04,23.95],[6.73,23.82],[6.58,23.68],
+    [6.47,23.45],[6.33,23.4],[6.17,23.44],[6.06,23.58],[5.75,23.59],
+    [5.03,23.44],[4.22,23.28],[3.41,23.17],[2.1,23.07],[0,23]],n);
+  const verts=[], faces=[];
+  for (let j=1;j<shoulder.length-1;j++) {
+    const [r,z]=shoulder[j], [ra,za]=shoulder[j-1], [rb,zb]=shoulder[j+1];
+    const slope=Math.atan2(ra-rb,zb-za);
+    const tooth=[[r-.03,z,-.48],[ra-.03,za,0],[r-.03,z,.48],[rb-.03,zb,0],
+      [r+.13*Math.cos(slope),z+.13*Math.sin(slope),0]];
     for(let i=0;i<n;i++) {
-      const angle=(i+(j%2)*.5)*tau/n, z=20.56+j*.625, start=verts.length/3;
-      for (const [u,v] of [[-.48,0],[0,-.94],[.48,0],[0,.94],[0,0]]) {
-        const t=angle+u*tau/n;
-        const radius=(u||v ? 9.19 : 9.4)-(j===0?.07:j===3?.04:0);
-        verts.push(radius*Math.cos(t),radius*Math.sin(t),z+v*.625);
-        uv.push((i+u)/n,(j+v)/4);
+      const start=verts.length/3;
+      for (const [radius,h,u] of tooth) {
+        const t=(i+(j%2)*.5+u)*tau/n;
+        verts.push(radius*Math.cos(t),radius*Math.sin(t),h);
       }
       for(let k=0;k<4;k++) faces.push(start+k,start+(k+1)%4,start+4);
     }
   }
   const geom=new T.BufferGeometry();
   geom.setAttribute('position',new T.Float32BufferAttribute(verts,3));
-  geom.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
   geom.setIndex(faces);
   const knurl=geom.toNonIndexed();
   knurl.computeVertexNormals();
@@ -171,34 +188,58 @@ function thumb(g,m) {
 }
 
 function lightPipe(g,m) {
-  // One segmented carrier window per LED. The lower aperture clears the skirt.
-  band(g,m.ivory,13.55,15.5,1.84,2.4,.1,0,0,64);
-  band(g,m.ivory,14.29,15.5,4.82,5.64,.12,0,0,64);
+  // The feet flare into the two flanges, leaving twelve rounded windows.
+  band(g,m.ivory,13.55,15.5,1.84,2.4,.1,0,0,60);
+  band(g,m.ivory,14.29,15.5,4.82,5.64,.12,0,0,60);
+  const web=new T.Shape();
+  web.moveTo(-1.31,2.34).quadraticCurveTo(-.75,2.42,-.75,3.03)
+    .lineTo(-.75,4.18).quadraticCurveTo(-.75,4.78,-1.31,4.89)
+    .lineTo(1.31,4.89).quadraticCurveTo(.75,4.78,.75,4.18)
+    .lineTo(.75,3.03).quadraticCurveTo(.75,2.42,1.31,2.34).closePath();
   for(let i=0;i<12;i++) {
     const a=(i+.5)*tau/12;
-    brick(g,m.ivory,14.79*Math.sin(a),14.79*Math.cos(a),3.6,1.32,1.19,2.54,.1,-a);
+    const rib=cut(g,m.ivory,web,0,1.14,.045,3);
+    rib.geometry.rotateX(Math.PI/2);
+    rib.position.set(15.39*Math.sin(a),15.39*Math.cos(a),0);
+    rib.rotation.z=-a;
   }
-  turn(g,m.pipe,[[13.36,2.31],[14.34,2.31],[14.36,5.26],[14.2,8.54],[13.75,10.97],
-    [12.28,13.16],[11.88,13.76],[11.88,14.52],[11.7,14.7],[10.56,14.7],[10.39,14.49],
-    [10.72,13.95],[12.3,12.03],[13.22,10.42],[13.45,8.53],[13.36,2.31]],64);
-  band(g,m.edge,10.39,11.91,14.38,14.71,.13,0,0,64);
+  // The clear neck seats inside the 12.1 radius opening. Stop the conical
+  // wall at the frosted lip so two translucent faces do not overlap.
+  turn(g,m.pipe,[[13.36,2.39],[14.26,2.39],[14.28,5.26],[14.15,8.28],[13.91,9.51],
+    [13.54,10.38],[12.23,11.67],[11.94,12.03],[11.88,12.42],[11.88,14.39],
+    [10.57,14.39],[10.98,13.82],[11.77,12.24],[12.17,11.42],[13.18,10.12],
+    [13.36,9.42],[13.45,8.53],[13.36,2.39]],72);
+  turn(g,m.edge,[[10.57,14.38],[11.88,14.38],[11.91,14.52],[11.85,14.65],
+    [11.72,14.71],[10.57,14.71],[10.45,14.65],[10.39,14.54],[10.57,14.38]],72);
 }
 
 function dPad(p,m) {
   const g=mount(p,'方向键与中心支点',-21,-9);
+  // The scooped flange clears the locating post of the silicone pad.
   const base = new T.Shape();
-  base.absarc(0,0,15.27,-1.19,Math.PI+1.19,false);
-  base.closePath();
+  const post=Math.atan2(13,8.5),half=.36;
+  base.absarc(0,0,14.74,post+half,tau+post-half,false);
+  base.quadraticCurveTo(13.28*Math.cos(post),13.28*Math.sin(post),
+    14.74*Math.cos(post+half),14.74*Math.sin(post+half)).closePath();
   base.holes.push(plus(11.68,3.45,.52));
-  cut(g,m.black,base,4.64,5.86,.15,12);
+  cut(g,m.black,base,4.64,5.86,.12,12);
   const wall=plus(12.69,4.35,.69);
   wall.holes.push(plus(11.68,3.45,.52));
   cut(g,m.black,wall,5.78,10.97,.09);
-  band(g,m.black,0,1.14,2.02,10.88,.17);
+  turn(g,m.black,[[0,2.02],[.61,2.08],[.89,2.29],[1.04,2.62],[1.04,4.47],
+    [1.28,4.75],[1.28,10.88],[0,10.88]],28);
   for(let i=0;i<4;i++) {
-    const a=i*Math.PI/2;
-    brick(g,m.black,Math.sin(a)*6.35,Math.cos(a)*6.35,7.26,.69,12.37,5.48,.07,-a);
-    band(g,m.black,0,1.42,4.43,9.34,.1,Math.sin(a)*8.6,Math.cos(a)*8.6,18);
+    const a=i*Math.PI/2, diagonal=a+Math.PI/4;
+    const x=Math.sin(a)*8.6,y=Math.cos(a)*8.6;
+    // Four diagonal webs around the fulcrum, then three around each
+    // individual pusher, leaving the insides of the arms hollow (08).
+    brick(g,m.black,2.95*Math.sin(diagonal),2.95*Math.cos(diagonal),7.42,.56,4.32,5.18,.07,-diagonal);
+    for(const dir of [a,a+tau/3,a-tau/3]) {
+      const length=dir===a?3.42:4.15;
+      const d=(length+.82)/2;
+      brick(g,m.black,x+d*Math.sin(dir),y+d*Math.cos(dir),7.89,.55,length-.82,5.99,.07,-dir);
+    }
+    turn(g,m.black,[[0,4.43],[1,4.43],[1.16,4.49],[1.24,4.64],[1.24,10.9],[0,10.9]],22,x,y);
   }
   const dish=(x,y)=>-1.17*Math.max(0,1-(x*x+y*y)/191);
   const keyShape=plus(12.84,4.2,.88);
@@ -219,13 +260,14 @@ function dPad(p,m) {
 }
 
 function middleKeys(p,m) {
-  const raised=(g,shape)=>cut(g,m.relief,shape,17.39,17.53,.018,4);
+  const top=crown(2.85,17.43,.011,4);
+  const raised=(g,shape)=>deform(cut(g,m.relief,shape,17.39,17.53,.018,3),top.sag,1.25);
   for(const [name,x] of [['视图键',-11.5],['星标键',0],['菜单键',11.5]]) {
     const g=mount(p,name,x,18);
-    turn(g,m.olive,[[0,9.43],[3.39,9.43],[3.66,9.57],[3.66,16.73],
-      [3.61,17.02],[3.41,17.3],[3.03,17.43],[0,17.43]],40);
+    turn(g,m.olive,[[0,9.18],[2,9.18],[2.17,9.29],[2.17,9.97],[2.8,9.97],
+      [2.87,9.54],[3.06,9.43],[3.39,9.43],[3.66,9.57],[3.66,16.57],
+      [3.59,16.87],[3.43,17.12],[3.17,17.26],...top.profile],40);
     for(const y of [-3.83,3.83]) brick(g,m.olive,0,y,10.19,1.58,1.26,1.28,.16);
-    band(g,m.olive,0,2.24,9.18,9.48,.08);
     if(x===0) {
       const pts=Array.from({length:10},(_,i)=>{
         const r=i%2 ? 1.26 : 2.44;
@@ -233,7 +275,8 @@ function middleKeys(p,m) {
       });
       raised(g,path(pts,.155));
     } else if(x>0) {
-      for(const y of [-1.35,0,1.35]) brick(g,m.relief,0,y,17.47,3.91,.42,.13,.052);
+      for(const y of [-1.35,0,1.35])
+        raised(g,path([[-1.95,y+.21],[1.95,y+.21],[1.95,y-.21],[-1.95,y-.21]],.1));
     } else {
       const view=path([[-.62,.41],[2.06,.41],[2.06,-1.81],[-.62,-1.81]],.08);
       view.holes.push(path([[-.25,.05],[1.69,.05],[1.69,-1.45],[-.25,-1.45]],.05));
@@ -249,7 +292,7 @@ function middleKeys(p,m) {
     s.closePath();
     return s;
   }
-  cut(g,m.olive,oblong(1.61,1.78),9.7,17.43,.26,10);
+  deform(cut(g,m.olive,oblong(1.61,1.78),9.86,17.43,.26,8),top.sag,2.25);
   cut(g,m.olive,oblong(1.61,2.56),9.46,10.12,.1,10);
   band(g,m.olive,0,1.55,9.16,9.58,.08);
   raised(g,path([[-1.76,-.37],[-1.43,-.37],[-1.43,-.99],[1.43,-.99],[1.43,-.37],[1.76,-.37],[1.76,-1.31],[-1.76,-1.31]],.05));
@@ -258,9 +301,11 @@ function middleKeys(p,m) {
 
 function guideKey(p,m) {
   const g=mount(p,'Xbox 导航键',0,31);
+  // The lower arms of the mark run past the crown onto the steeper shoulder.
+  const sag=(x,y=0)=>-.0195*(x*x+y*y)-.64*Math.max(0,Math.hypot(x,y)-4.25)**2;
+  const top=[5.09,4.94,4.78,4.6,4.4,4.2,3.4,2.5,1.5,0].map(r=>[r,17.9+sag(r)]);
   turn(g,m.white,[[0,9.54],[5.16,9.54],[5.28,9.65],[5.28,16.15],[5.22,16.6],
-    [5.09,16.96],[4.94,17.18],[4.66,17.36],[4,17.54],[3.3,17.674],[2.5,17.774],
-    [1.5,17.855],[0,17.9]],64);
+    ...top],64);
   band(g,m.white,0,5.74,9.18,10.02,.14);
   band(g,m.white,0,2.6,8.89,9.35,.12);
   const emblem=new T.Shape();
@@ -273,23 +318,37 @@ function guideKey(p,m) {
     .bezierCurveTo(4.67,-1.82,2.98,.36,1.11,2.18)
     .quadraticCurveTo(2.49,3.65,3.49,3.69)
     .quadraticCurveTo(2.17,4.76,0,3.37).closePath();
-  deform(cut(g,m.mark,emblem,17.76,17.951,.01,9),(x,y)=>-.0195*(x*x+y*y),1.2);
+  deform(cut(g,m.mark,emblem,17.83,17.955,.01,9),sag,.81);
 
+  // In 10–11 both removable clear pieces have a flat keyed edge. It faces
+  // the menu row and keeps the wider parts clear of the centre button.
+  const flat=(r,h)=>{
+    const a=Math.asin(h/r);
+    const s=new T.Shape();
+    s.absarc(0,0,r,-a,Math.PI+a,false);
+    s.closePath();
+    return s;
+  };
   const lens=mount(p,'导航键导光套',0,31);
-  band(lens,m.pipe,5.88,8.19,9.23,10.55,.1);
-  band(lens,m.pipe,5.38,5.89,10.3,15.39,.09);
-  for(let i=0;i<12;i++) {
-    const a=i*tau/12;
-    brick(lens,m.edge,6.94*Math.sin(a),6.94*Math.cos(a),10.42,.69,1.86,.4,.06,-a);
-  }
+  const flange=flat(8.06,7.04);
+  hole(flange,0,0,6.03);
+  cut(lens,m.pipe,flange,9.23,10.55,.1,20);
+  turn(lens,m.pipe,[[5.43,10.03],[6.12,10.03],[6.12,10.5],[5.89,10.67],
+    [5.89,15.15],[5.8,15.22],[5.43,15.22],[5.4,15.17],[5.4,10.23],[5.43,10.03]],48);
+  band(lens,m.edge,5.39,5.86,15.2,15.39,.06);
   const pad=mount(p,'透明回弹片',0,31);
-  band(pad,m.silica,0,8.16,7.98,8.68,.1);
-  band(pad,m.silica,7.63,8.1,8.59,9.03,.08);
-  band(pad,m.silica,2.37,3.25,8.65,9.03,.1);
-  band(pad,m.silica,0,1.41,6.57,8.92,.14);
+  cut(pad,m.silica,flat(8.04,7.02),7.98,8.68,.1,20);
+  const seal=flat(8,7.01);
+  seal.holes.push(flat(7.66,6.67));
+  cut(pad,m.silica,seal,8.65,9.03,.07,18);
+  band(pad,m.silica,2.59,3.04,8.65,9.03,.09);
+  turn(pad,m.silica,[[0,6.57],[.92,6.57],[1.18,6.68],[1.33,7.8],
+    [1.48,8.01],[1.48,8.72],[1.33,8.86],[.75,8.86],[.6,8.65],[0,8.65]],28);
   for(let i=0;i<3;i++) {
-    const a=i*tau/3;
-    brick(pad,m.silica,5.23*Math.sin(a),5.23*Math.cos(a),8.76,.54,5.04,.4,.09,-a);
+    const a=i*tau/3+Math.PI/3;
+    const d=i===1?6.84:7.78;
+    brick(pad,m.silica,(d+2.82)/2*Math.sin(a),(d+2.82)/2*Math.cos(a),
+      8.81,.41,d-2.82,.38,.08,-a);
   }
 }
 
@@ -297,11 +356,13 @@ function guideKey(p,m) {
 // puck. The D-pad has moulded plungers acting on metal domes instead.
 function dome(p,m,x,y,r,bottom,top,foot,conductive) {
   const scale=(a)=>a*r;
+  const centre=conductive ? [[scale(.6),top],[scale(.55),top-.07],[0,top-.07]]
+    : [[scale(.3),top],[scale(.23),top-.05],[scale(.18),top-.26],[0,top-.26]];
   turn(p,m.membrane,[
     [0,bottom+.37],[scale(.49),bottom+.37],[scale(.57),bottom+.5],
-    [scale(.63),top-.68],[scale(.72),top-.68],[scale(.94),bottom],
+    [scale(.62),top-.78],[scale(.68),top-.68],[scale(.74),top-.77],[scale(.91),bottom+.12],[scale(.96),bottom],
     [scale(1.1),bottom],[scale(1.1),bottom+.86],[scale(.98),bottom+.9],
-    [scale(.82),top-.24],[scale(.73),top],[scale(.58),top],[scale(.55),top-.08],[0,top-.08]
+    [scale(.92),bottom+1.02],[scale(.82),top-.24],[scale(.73),top],...centre
   ],32,x,y);
   band(p,conductive?m.carbon:m.black,0,scale(.51),foot,bottom+.46,.12,x,y,28);
 }
@@ -314,14 +375,24 @@ function membranes(part,m) {
   clover.bezierCurveTo(-21.9,4.1,-19.08,-8.61,-9,-7.54).quadraticCurveTo(-7.48,-7.46,-7.55,-9.02);
   clover.bezierCurveTo(-7.4,-20.57,6.62,-20.93,7.56,-11.53);
   clover.bezierCurveTo(8.04,-15.04,14.1,-14.32,13.41,-9.78).lineTo(12.87,-7.23);
-  clover.bezierCurveTo(21.9,-4.1,19.08,8.61,9,7.54).quadraticCurveTo(7.48,7.46,7.55,9.02).closePath();
-  for(const [x,y] of [[-10.5,10.5],[10.5,-10.5]]) hole(clover,x,y,1.93);
+  // Keep the wing below the nearby screw boss before rolling into the
+  // valley between B and Y.
+  clover.bezierCurveTo(18.91,-5.13,19.98,1.32,15.01,4.86)
+    .quadraticCurveTo(13.05,7.81,9,7.54).quadraticCurveTo(7.48,7.46,7.55,9.02).closePath();
+  for(const [x,y] of [[-10.5,10.5],[10.5,-10.5]]) {
+    hole(clover,x,y,1.93);
+    band(ab,m.membrane,1.84,2.39,2.11,2.48,.08,x,y,24);
+  }
   for(const [x,y] of crossPoints(10.5)) {
     hole(clover,x,y,5.17);
-    dome(ab,m,x,y,4.91,1.33,4.54,.85,true);
+    dome(ab,m,x,y,4.91,1.33,4.48,.85,true);
     band(ab,m.membrane,5.4,6.42,2.04,2.63,.1,x,y,32);
   }
   cut(ab,m.membrane,clover,1.34,2.17,.1,10);
+  for(const side of [-1,1]) {
+    for(const angle of [Math.PI/4,-Math.PI/4])
+      brick(ab,m.membrane,5.25*side,-Math.sign(angle)*5.25*side,1.31,5.87,.23,.17,.057,angle);
+  }
 
   const dir=mount(part('rubberD'),'方向键缓冲片',-21,-9);
   const round=new T.Shape();
@@ -336,13 +407,21 @@ function membranes(part,m) {
   for(const [x,y] of [[8.5,13],[0,0]]) hole(round,x,y,1.72);
   for(const [x,y] of crossPoints(8.6)) {
     hole(round,x,y,3.43);
-    dome(dir,m,x,y,3.27,2.1,4.54,1.74,false);
+    dome(dir,m,x,y,3.27,2.1,4.41,1.74,false);
     const frame=path([[-3.83,3.83],[3.83,3.83],[3.83,-3.83],[-3.83,-3.83]],.3);
     hole(frame,0,0,3.54);
     cut(dir,m.carbon,frame,1.88,2.18,.03,7).position.set(x,y,1.91);
   }
   cut(dir,m.membrane,round,2.05,2.98,.1,12);
   band(dir,m.membrane,1.59,2.26,2.9,3.45,.09);
+  // Follow the bead round the curved side of the pad, up to the two sides
+  // of the small locating eyelet.
+  const border=new T.CatmullRomCurve3([[6.33,14.57],[.18,15.92],[-6.43,14.78],
+    [-11.11,11.82],[-14.65,6.82],[-16.05,.15],[-14.63,-4.94],[-10.31,-9.96],
+    [-5.49,-13.62],[1.14,-13.91],[7.01,-13.23],[9.88,-10.06],[13.65,-7.59],
+    [15.66,-1.55],[14.92,4.48],[11.02,10.99]].map(([x,y])=>new T.Vector3(x,y,3.06)));
+  put(dir,new T.TubeGeometry(border,56,.27,7,false),m.membrane);
+  band(dir,m.membrane,1.65,2.34,2.89,3.38,.09,8.5,13,24);
 
   const ctr=mount(part('rubberM'),'功能键胶垫',0,18);
   const tee=new T.Shape();
@@ -354,10 +433,14 @@ function membranes(part,m) {
   tee.bezierCurveTo(-19.29,-4.71,-18.37,5.52,-11.5,5.52).closePath();
   for(const [x,y] of [[0,-11],[-11.5,0],[0,0],[11.5,0]]) {
     hole(tee,x,y,3.93);
-    dome(ctr,m,x,y,3.76,6.84,9.26,y?6.56:5.85,!y);
+    dome(ctr,m,x,y,3.76,6.84,y?9.14:9.18,y?6.56:5.85,!y);
     band(ctr,m.membrane,4,4.75,7.61,8.16,.07,x,y,28);
   }
   cut(ctr,m.membrane,tee,6.81,7.65,.1,9);
+  for(const side of [-1,1]) {
+    brick(ctr,m.membrane,5.75*side,0,7.81,2.4,.48,.54,.11);
+    brick(ctr,m.membrane,5.56*side,-5.57,7.81,6.96,.48,.54,.11,side*Math.PI/4);
+  }
 }
 
 // Keep each key separately identifiable in the exported model while batching

@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { deflateSync } from 'node:zlib'
 import { Box3, Vector3 } from 'three'
-import { model } from './model.js'
+import { model, trimCollapsed } from './model.js'
 import { makeBake } from './bake.mjs'
 
 const start = performance.now()
@@ -46,6 +46,8 @@ function packPlane(values) {
 
 function packMesh(mesh, groupBox, bake) {
   const geo = mesh.geometry
+  // Only the web copy is quantized. Small letter bevels can collapse here.
+  trimCollapsed(geo,new Vector3(...scale))
   const p = geo.attributes.position.array
   const n = geo.attributes.normal.array
   const source = geo.index?.array

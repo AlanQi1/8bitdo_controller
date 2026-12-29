@@ -5,14 +5,27 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 export function features(a,b,put,block,olive,milk){
  const path=new T.Shape()
  path.moveTo(1.08,1.87)
- for(const [r,h] of [[2.85,1.87],[2.85,-2.86],[2.38,-2.86],[1.54,-1.77],
-   [1.54,-1.52],[2.15,-1.52],[2.15,.35],[1.08,.35]])path.lineTo(r,h)
+ // Radius at the tongue root and at the lead-in. Preserve the flat land
+ // behind the hook so it can still bear against the rear rail.
+ path.lineTo(2.68,1.87)
+ path.quadraticCurveTo(2.85,1.87,2.85,1.7)
+ path.lineTo(2.85,-2.68)
+ path.quadraticCurveTo(2.85,-2.86,2.67,-2.86)
+ path.lineTo(2.48,-2.86)
+ path.quadraticCurveTo(2.38,-2.86,2.3,-2.756)
+ path.lineTo(1.581,-1.823)
+ path.quadraticCurveTo(1.54,-1.77,1.54,-1.68)
+ path.lineTo(1.54,-1.52)
+ path.lineTo(2.15,-1.52)
+ path.lineTo(2.15,.1)
+ path.quadraticCurveTo(2.15,.35,1.9,.35)
+ path.lineTo(1.08,.35)
  path.closePath()
- const tab=new T.ExtrudeGeometry(path,{depth:3.12,bevelEnabled:false})
+ const tab=new T.ExtrudeGeometry(path,{depth:3.12,curveSegments:4,bevelEnabled:false})
  tab.translate(0,0,-1.56);tab.rotateX(Math.PI/2);tab.rotateZ(Math.PI/2)
  put(a,tab,olive)
  block(b,milk,0,1.55,-.95,4.22,.85,.78,.09)
- for(const dir of [-1,1])block(b,milk,dir*2.02,1.85,-2.56,.53,1.56,3.96)
+ for(const dir of [-1,1])block(b,milk,dir*2.02,1.85,-2.56,.53,1.56,3.96,.072)
  return tab
 }
 

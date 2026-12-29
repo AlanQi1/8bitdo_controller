@@ -29,6 +29,7 @@ const methods={
 }
 const labAction={screws:['joint','试卡扣'],back:['joint','试卡扣'],face:['joint','试卡扣'],bumper:['press','看副板微动','switch'],beam:['press','试按四键'],triggers:['press','看回位簧','spring'],key:['press','看副板微动','switch'],caps:['stick','试摇杆'],sticks:['stick','试摇杆'],rings:['stick','试摇杆']}
 const proofPhotos={key:16,rings:21,sticks:22,face:1,beamScrews:4}
+const boardEvidence=k=>k==='rings'||k==='sticks'
 const num=n=>String(n).padStart(2,'0')
 const ids=Object.keys(parts)
 const storeKey=k=>'82cf.design.v1.'+k
@@ -65,7 +66,7 @@ export function createStudy({$,all,icon,hold,choose,showPic,host}){
      if(!notes.has(k))continue
      const d=parts[k],l=lessons[k]
      md.push('## '+num(d.n)+' '+d.name+' · '+l.theme,'### '+l.title,l.principle,
-       '实拍 '+num(proofPhotos[k]||d.photo)+' · '+l.observe,'取舍 · '+l.tradeoff,'练习 · '+l.practice,
+       (boardEvidence(k)?'实拍 13、':'实拍 ')+num(proofPhotos[k]||d.photo)+' · '+l.observe,'取舍 · '+l.tradeoff,'练习 · '+l.practice,
        '### 我的实践记录',notes.get(k).trim().split(/\r?\n/).map(s=>'> '+s).join('\n'))
    }
    const url=URL.createObjectURL(new Blob([md.join('\n\n')+'\n'],{type:'text/markdown;charset=utf-8'}))
@@ -99,7 +100,9 @@ export function createStudy({$,all,icon,hold,choose,showPic,host}){
    $('#studyPart').textContent=p.name+'  /  '+l.theme
    $('#studyTitle').textContent=l.title
    for(const prop of ['principle','observe','tradeoff','practice'])$('#'+prop).textContent=l[prop]
-   $('#proof span').textContent='实拍 '+num(proofPhotos[k]||p.photo)
+   $('#boardProof').hidden=!boardEvidence(k)
+   $('#boardProof').onclick=()=>showPic(13)
+   $('#proof span').textContent=(boardEvidence(k)?'显微 ':'实拍 ')+num(proofPhotos[k]||p.photo)
    $('#proof').onclick=()=>showPic(proofPhotos[k]||p.photo)
    const demo=labAction[k]
    memo.placeholder={装配:'记录拆装顺序、定位方式与复装检查结果',手感:'记录改变的结构和按压、回弹的差异',布局:'标出固定位置和活动件需要的空间',反馈:'记录改变的条件和实际感受的差别'}[l.theme]
