@@ -1,0 +1,12 @@
+/node_modules/
+/ref/
+/dist/
+/public-site/
+/check/*
+!/check/smoke.cjs
+!/check/interface-test.mjs
+!/check/pad-test.mjs
+!/check/trigger-fit.mjs
+!/check/mesh-contacts.mjs
+!/check/bumper-motion.mjs
+!/check/clearance-test.mjs

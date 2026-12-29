@@ -1,0 +1,62 @@
+# 8BitDo Ultimate C 手柄拆解
+
+在仓库的 `teardown/` 目录维护三维模型、拆解动画和网页。模型按拆解照片的比例重建，尺寸和装配间隙仅用于演示。
+
+## 从仓库重建
+
+推荐使用 Node.js 22.12 或更新的 LTS 版本。先在仓库根目录执行以下命令。
+
+```sh
+cd teardown
+npm ci
+npm run build
+npm test
+```
+
+构建从 `../public/assets/teardown/` 读取 24 张 WebP 照片、24 张缩略图和 3 张封面。模型的曲面数据在 `src/surfaces.json`。无需下载原始照片或登录飞书。
+
+| 输出 | 用途 |
+| --- | --- |
+| `dist/index.html` | 离线单文件，可直接在浏览器打开 |
+| `check/site/` | 供根目录 Vite 项目使用的入口、脚本和资源 |
+| `dist/零件索引.csv` | 零件、参考照片和拆解阶段对照表 |
+| `check/packed.bin` | 网页端压缩模型，用于测试 |
+
+如需带拆解动画的三维文件，构建后在同一目录执行 `npm run export`，文件会写入 `dist/8BitDo-82CF.glb`。
+
+## 验证
+
+`npm test` 会检查普通动画与减少动态效果两种模式、手柄输入、界面交互、肩键运动和扳机装配。修改模型后先重新构建，以便测试最新的压缩网格。
+
+以下命令可分别查看原始模型与压缩模型的肩键行程、扳机装配及 USB 接口与外壳的间隙报告。
+
+```sh
+node check/bumper-motion.mjs
+node check/bumper-motion.mjs --packed
+node check/trigger-fit.mjs --strict
+node check/clearance-test.mjs
+```
+
+手动检查时，在第 2 步选择「试按四键」。按住 Q、W、O、P 分别操作 LT、LB、RB、RT。组合按住两键后只松开其中一个，确认另一个仍保持按下。旋转观察扳机、外壳和肩键的相对运动。
+
+点「看回位簧」可透视观察内侧轴端的两枚扭簧。支架上的槽限制固定脚，另一脚随扳机转动。滑杆可保持所选扳机的任意行程。肩键的胶垫则推动副板上的微动开关。可直接按模型，也可用屏幕按钮或浏览器识别的标准手柄。
+
+## 结构依据
+
+肩键和磁臂参考 [82CF 同款实拆 5 分 45 秒](https://www.youtube.com/watch?v=698EVpWD8YY&t=345s)及[6 分 04 秒](https://www.youtube.com/watch?v=698EVpWD8YY&t=364s)，霍尔扳机和纽扣马达类型见[八位堂产品页](https://www.8bitdo.cn/ultimate-c-wired-controller-xbox/)。弹簧在内侧轴端的安装方式参考 [iFixit 同系列 Ultimate 蓝牙版第 9 步](https://www.ifixit.com/Guide/Disassembling+8BitDo+Ultimate+Bluetooth+Controller/197755)。82CF 实拍未完全露出两条簧脚，圈数、落点、预紧和行程均为示意。扳机和肩键的展示转角分别为 7.5°、1.6°。网页展示的是按压运动，GLB 保留整机展开动画。
+
+## 更新站点
+
+在 `teardown/` 完成构建和测试后执行以下命令。回到仓库根目录后使用根项目的依赖来预览。
+
+```sh
+node sync-site.cjs
+cd ..
+npm install
+npm run build
+npm run preview
+```
+
+同步只更新根目录的 `index.html`、离线副本 `index-1.html`、`public/teardown/app.js` 和 `public/assets/teardown/` 下的模型与图片。脚本会跳过内容相同的文件，不执行提交或部署。提交前用 `git status` 核对源码和构建产物是否一起更新。
+
+预览时打开终端显示的地址，确认模型、原图与爆炸图均能加载。分离版会通过 HTTP 请求模型资源，直接双击打开时请使用离线副本。

@@ -1,0 +1,464 @@
+import * as T from 'three'
+import {junction} from './joint.js'
+import {decode} from './decode.js'
+import {spread,stepPath} from './motion.js'
+import {triggerMotion} from './press.js'
+import {bumperMotion} from './bumper-motion.js'
+import {parts} from './parts.js'
+const $=s=>document.querySelector(s),V=(...a)=>new T.Vector3(...a),Q=()=>new T.Quaternion(), pi=Math.PI
+const spin=(a,b,c)=>Q().setFromEuler(new T.Euler(a,b,c,'XYZ'))
+const view=(x,y,z,up=V(0,1,0))=>Q().setFromRotationMatrix(new T.Matrix4().lookAt(V(x,y,z),V(),up)).invert()
+const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
+const ids=Object.keys(parts),centerOf=(pts)=>new T.Box3().setFromPoints(pts).getCenter(V())
+const anchors={face:[50,-18,11],back:[-45,-18,-22],dpad:[-21,-9,18],caps:[-44,18,24],abxy:[59,20.4,17.5],rings:[32,-6,13],menu:[11,18,17],home:[0,31,17],main:[-32,9,0],sticks:[22,-6,10],beam:[0,18,-12],triggers:[-44,37,-22],bumper:[44,43,3],screws:[65,-53,-31],mainBolts:[35,-18,-2],beamScrews:[61.18,24,-7.97],keyBolts:[-21,18,4],key:[0,18,6]}
+const guides=[
+ ['caps','abxy','dpad'],['back','beam','big','small'],['triggers','beam','main','ffc'],['big','small','main'],['ffc','main','key'],['main','rubberAB','rubberD'],['sticks','caps','rings','main'],['dpad','rubberD','abxy','rubberAB'],['key','keyBolts','menu','home'],['menu','home','face','rubberM'],['face','caps','main','beam','back']
+]
+const bodyGuides={front:guides[0],back:['back','screws','triggers'],top:['triggers','bumper'],edge:[]}
+const bodyPoints={back:{back:[-36,1,-20],screws:[65.3,-53,-28.1],triggers:[-44.5,37,-23.7]},top:{triggers:[-44.5,42,-15],bumper:[44,44,5]}}
+
+const smooth=(x,a=0,b=1)=>T.MathUtils.smoothstep(x,a,b)
+const mounted=new Set(['face','caps','rings','abxy','dpad','home','menu','bumper','triggers','beam','back','screws','main'])
+const board=new Set(['main','sticks','caps','rings'])
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
+export async function viewer(onPick,hold,onSurface=()=>{}){
+ const el=$('#plot'),pins=$('#pins'),presets=Array.from(document.querySelectorAll('button[data-view]'))
+ const {root,groups}=await decode(__MESH__)
+ const trigger=triggerMotion(groups.triggers),bumper=bumperMotion(groups)
+ const coils=groups.triggers.children.filter(m=>m.material.name==='回位扭簧')
+ const silver=coils[0].material
+ // Show the real moving wire through the case. A depth offset preserves
+ // self-occlusion across turns without changing the model or camera.
+ const copper=new T.MeshStandardMaterial({color:0xffa129,emissive:0x652600,metalness:.28,roughness:.4})
+ copper.onBeforeCompile=shader=>{
+   shader.vertexShader=shader.vertexShader
+     .replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed+=normal*.075;')
+     .replace('#include <project_vertex>','#include <project_vertex>\ngl_Position.z-=.17*gl_Position.w;')
+ }
+ function springs(show){
+   for(const mesh of coils)mesh.material=show?copper:silver
+   wake()
+ }
+ const channels=new Map(),surfacePointers=new Map()
+ for(const k of ['lt','lb','rb','rt']){
+   const side=k[0]==='l'?-1:1
+   const lever=k[1]==='t'
+   const cap=(lever?groups.triggers:groups.bumper).children.find(m=>
+     m.name.includes(' '+k.toUpperCase()+' · ')&&m.material.name===(lever?'扳机 · 深绿':'肩键 · 橄榄绿'))
+   // One finish per key. Keep small movements legible on a phone.
+   cap.material=cap.material.clone()
+   cap.material.emissive.setHex(0x087458)
+   cap.material.emissiveIntensity=0
+   channels.set(k,{level:0,finish:cap.material,apply:lever?v=>trigger(v,side):v=>bumper(side,v)})
+ }
+ function setLevel(c,v){c.level=v;c.finish.emissiveIntensity=v*.77;c.apply(v)}
+ function press(key,value,immediate=false){
+   const c=channels.get(key)
+   if(id!=='press'||!c||!Number.isFinite(value))return
+   const to=clamp(value,0,1)
+   c.motion=null
+   if(immediate||reduced||c.level===to)setLevel(c,to)
+   else c.motion={from:c.level,to,start:performance.now(),duration:to>c.level?86:145}
+   wake()
+ }
+ function updateKeys(now){
+   let active=false
+   for(const c of channels.values()){
+     if(!c.motion)continue
+     const {from,to,start,duration}=c.motion
+     const t=clamp((now-start)/duration,0,1)
+     setLevel(c,t===1?to:from+(to-from)*smooth(t))
+     if(t===1)c.motion=null
+     else active=true
+   }
+   return active
+ }
+ let covered=false
+ self.packed82=null
+ const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'})
+ const canvas=renderer.domElement;el.appendChild(canvas)
+ const scene=new T.Scene(),camera=new T.OrthographicCamera(-1,1,1,-1,1,2800)
+ camera.position.z=1250
+ renderer.toneMapping=T.ACESFilmicToneMapping;renderer.toneMappingExposure=.91
+ scene.add(root,new T.HemisphereLight(0xf1f4ff,0xb5c1be,1.03))
+ function soft(x,y,z,strength,color){
+   const l=new T.DirectionalLight(color,strength)
+   l.position.set(x,y,z);scene.add(l)
+ }
+ soft(-6.2,4.5,5.3,3.25,0xfffaea)
+ soft(4,2,-2,4.1,0xe4f4ff)
+ soft(-3,-1,-3,1.35,0xe7f2cd)
+ soft(1,-3,5,.61,0xe5eeff)
+ // Approximate the reflection of the studio strip lights without a PMREM render at startup.
+ // Soften clipped highlights on black plastic so the key legends stay readable.
+ function studio(shader){
+   shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',
+    'vec3 rv=reflect(-geometryViewDir,normal);\n'+
+    'float edge=pow(clamp(1.0-dot(geometryViewDir,normal),0.0,1.0),3.0);\n'+
+    'float strip=smoothstep(.62,.99,abs(rv.y*.82+rv.x*.52));\n'+
+    'outgoingLight-=(1.-metalnessFactor)*reflectedLight.directSpecular*(1.-vec3(.085)/(.085+reflectedLight.directSpecular));\n'+
+    'outgoingLight+=vec3(.93,.96,1.)*((.025+.16*strip)*edge+(.1+.54*strip)*metalnessFactor+strip*.028*(1.-roughnessFactor));\n'+
+    '#include <opaque_fragment>')
+ }
+ const join=junction();root.add(join.section);join.section.visible=false
+ const sample={},centers={},rays=new T.Raycaster(),scratch=V(),box=new T.Box3()
+ for(const [k,g] of Object.entries(groups)){
+   const pts=sample[k]=[]
+   for(const mesh of g.children){
+     mesh.material.onBeforeCompile=studio
+     mesh.matrixAutoUpdate=false
+     const a=mesh.geometry.attributes.position,stride=Math.max(1,Math.floor(a.count/(k==='face'||k==='back'?550:60)))
+     for(let j=0;j<a.count;j+=stride)pts.push(V().fromBufferAttribute(a,j))
+     // Retain the outermost points even on small parts with a finely tessellated bevel.
+     if(stride>1)for(let axis=0;axis<3;axis++){
+       const arr=a.array
+       let lo=axis,hi=axis
+       for(let i=axis+3;i<arr.length;i+=3){
+         if(arr[i]<arr[lo])lo=i
+         if(arr[i]>arr[hi])hi=i
+       }
+       pts.push(V().fromArray(arr,lo-axis),V().fromArray(arr,hi-axis))
+     }
+   }
+   centers[k]=g.boundingBox?.getCenter(V())||centerOf(pts)
+ }
+ let step=0,id=null,labels=true,amount=1,seen=false,w=1,h=1,frame=0,anim=null
+ let scale=1,base=1,desired=1,origin=V(),pan=V(),auto=false,vx=0,vy=0,prevTime=0,expanding=false,waitPins=0
+ let presented=1,manualZoom=false,projected=false
+ const pointers=new Map(),turn=Q(),euler=new T.Euler(),temp=V(),boundsCenter=V()
+ const wake=()=>{if(!frame)frame=requestAnimationFrame(draw)}
+ function orbitQ(dx,dy){
+   projected=false
+   root.quaternion.premultiply(turn.setFromEuler(euler.set(dy,dx,0))).normalize()
+ }
+ function orientation(){
+   if(id==='press')return view(.16,1,-.48,V(0,0,-1))
+   if(id==='back')return view(.2,-.39,1)
+   if(id==='joint')return view(.74,1,.17,V(0,0,1))
+   if(id)return ['beam','screws','keyBolts','beamScrews','mainBolts','triggers','bumper'].includes(id)?view(.28,-.42,-1):view(.32,-.42,1)
+   if(step===10)return spin(0,0,w/h>1.17?-1.31:-.23).multiply(view(.31,-1,.645,V(0,0,1)))
+   if(!step)return spin(0,0,.052).multiply(view(.27,-.36,1))
+   if(step===6)return view(.25,-.52,1)
+   return view(step===1?.42:.19,-.45,-1)
+ }
+ function arrange(stage,t){
+   join.section.visible=id==='joint'
+   if(join.section.visible){join.move(t);for(const k of ids)groups[k].visible=false;return}
+   for(const k of ids){
+     const g=groups[k]
+     g.visible=id==='press'?(covered||k!=='back'&&k!=='screws'):
+       id?(k===id||id==='main'&&k==='sticks'):
+       stage===6?board.has(k):stage===10||stage===1?true:!stage?mounted.has(k):parts[k].step>=stage
+     if(!g.visible&&id!=='press')continue
+     if(id||!stage)g.position.set(0,0,0)
+     else if(stage===10)spread(k,t,g.position)
+     else stepPath(k,stage,t,g.position)
+     if(k==='back')g.rotation.y=stage===1&&!id?pi*smooth(t,.46,.84):0
+   }
+ }
+ // Project a small, fixed subset of each mesh. No DOM measurements or geometry allocations.
+ function fit(q){
+   if(id==='joint'){boundsCenter.set(0,1.36,0);return Math.min(w/18,h/19.5)}
+   projected=q===root.quaternion
+   box.makeEmpty()
+   for(const k of ids){
+     const g=groups[k]
+     if(!g.visible&&!(id==='press'&&(k==='back'||k==='screws')))continue
+     const flip=k==='back'&&g.rotation.y!==0
+     for(const v of sample[k]){
+       scratch.copy(v)
+       if(flip)scratch.applyQuaternion(g.quaternion)
+       box.expandByPoint(scratch.add(g.position).applyQuaternion(q))
+     }
+   }
+   box.getSize(scratch)
+   box.getCenter(boundsCenter).applyQuaternion(turn.copy(q).invert())
+   const z=!id&&step===10,mobile=w<580,pw=mobile?.90:z?.93:!step&&!id?.84:.88,ph=!step&&!id?.86:mobile?.81:z?.82:.84
+   return Math.max(.06,Math.min(pw*w/Math.max(.1,scratch.x),ph*h/Math.max(.1,scratch.y)))
+ }
+ function refit(){
+   manualZoom=false
+   base=scale=desired=presented=fit(root.quaternion);origin.copy(boundsCenter);pan.set(0,0,0)
+ }
+ // A side-on view can be far narrower than the shape swept on the way to it.
+ // Keep the original pivot and scale unless an edge would actually leave the frame.
+ function displayScale(){
+   if(manualZoom||id==='joint')return scale
+   if(!projected)fit(root.quaternion)
+   const center=temp.copy(origin).applyQuaternion(root.quaternion)
+   const rx=Math.max(box.max.x-center.x,center.x-box.min.x)
+   const ry=Math.max(box.max.y-center.y,center.y-box.min.y)
+   const ceiling=.475*Math.min(w/rx,h/ry)
+   if(scale<ceiling*.96)return scale
+   const d=Math.max(0,1.04-scale/ceiling)
+   return ceiling*(1-d*d/.16)
+ }
+ function activePreset(v){for(const b of presets)b.setAttribute('aria-pressed',b.dataset.view===v)}
+ function hidePins(){pins.classList.add('off')}
+ function start(q,stage=step,from=1,to=1,duration=620,reveal=false){
+   if(reveal&&!reduced&&canvas.animate)canvas.animate([{opacity:.55},{opacity:1}],{duration:240,easing:'ease-out'})
+   vx=vy=0;expanding=false;manualZoom=false
+   hidePins()
+   const a={q:root.quaternion.clone(),origin:origin.clone(),s:presented,pan:pan.clone()}
+   arrange(stage,to)
+   const b={q,s:fit(q),origin:boundsCenter.clone()}
+   if(reveal){
+     arrange(stage,from)
+     a.q=q.clone().premultiply(spin(.04,-.14,-.018))
+     a.s=fit(a.q);a.origin.copy(boundsCenter);a.pan.set(0,0,0)
+   }
+   anim={a,b,stage,from,to,duration:reduced?0:duration,time:performance.now()}
+   if(!anim.duration)transition(1)
+   wake()
+ }
+ function transition(t){
+   const {a,b,stage,from,to}=anim
+   const k=smooth(t),travel=from!==to
+   root.quaternion.slerpQuaternions(a.q,b.q,k)
+   origin.lerpVectors(a.origin,b.origin,k);pan.copy(a.pan).multiplyScalar(1-k)
+   scale=desired=T.MathUtils.lerp(a.s,b.s,k)
+   if(travel){
+     arrange(stage,from+(to-from)*(id==='joint'||id==='press'?k:t))
+     // Center on moving parts while the shell unfolds, with eased entry and exit.
+     const middle=smooth(t,0,.28)*(1-smooth(t,.72,1)),safe=fit(root.quaternion)
+     origin.lerp(boundsCenter,middle)
+     scale=desired=T.MathUtils.lerp(scale,Math.min(scale,safe*1.015),middle)
+   }
+   if(t>=1){base=b.s;anim=null;arrange(step,amount)}
+ }
+ function finish(){if(anim){transition(1);presented=scale}}
+ function pose(st){
+   const before=step,old=id,extent=anim?.stage===step?anim.from+(anim.to-anim.from)*clamp((performance.now()-anim.time)/anim.duration,0,1):amount,first=!seen
+   for(const c of channels.values()){c.motion=null;setLevel(c,0)}
+   surfacePointers.clear()
+   if(old==='press')springs(false)
+   seen=true;step=st.step;id=st.id;labels=st.labels;amount=id==='press'?0:+$('#spacing').value/100
+   covered=false
+   rebuild();activePreset(null)
+   const q=orientation()
+   if(first){
+     root.quaternion.copy(q).premultiply(spin(.055,-.13,-.032))
+     arrange(step,amount);refit()
+     start(q,step,amount,amount,590);return
+   }
+   // Every jump starts from a real subassembly. Do not dissolve individual solid meshes.
+   if(!id&&!old&&!step&&(before===10||before===1)){
+     start(q,before,extent,0,Math.max(540,(before===10?1550:1300)*extent));return
+   }
+   if(old&&!id&&step===before){
+     start(q,step,amount,amount,550,true)
+   }else if(id==='joint'){
+     start(q,step,0,1,1120,true)
+   }else if(id||!step){
+     start(q,step,1,1,680,!!id||!!old||!!before)
+   }else{
+     const contiguous=!old&&((step===before+1&&![6,7,10].includes(step))||step===10&&!before)
+     start(q,step,0,amount,step===10?1840:step===1?1580:1160,!contiguous)
+   }
+ }
+ function reset(q=orientation(),name=null){
+   activePreset(name);start(q,step,amount,amount)
+ }
+ let badges=[],sideShown='front'
+ function rebuild(side='front'){
+   sideShown=side
+   pins.replaceChildren()
+   badges=(id==='joint'?['face','back']:id?[]:step?guides[step]:bodyGuides[side]).map((k,i)=>{
+     const wrap=document.createElement('div');wrap.className='pin'
+     wrap.style.setProperty('--wait',i*56+'ms')
+     wrap.innerHTML='<svg class="leader" aria-hidden="true"><path pathLength="1"/></svg><span class="target"></span><button data-part="'+k+'"><em>'+String(parts[k].n).padStart(2,'0')+'</em>'+(id==='joint'?(k==='face'?'前壳卡舌':'后壳扣座'):parts[k].name)+'</button>'
+     pins.appendChild(wrap)
+     const anchor=bodyPoints[side]?.[k]||anchors[k]
+     const pt=id==='joint'?(k==='face'?V(0,2.85,-.75):V(2,2.46,-1.29)):step===1&&k==='back'?V(-21,-9,-5.42):anchor?V(...anchor):centers[k].clone()
+     return {k,wrap,pt,b:wrap.lastElementChild,dot:wrap.children[1],line:wrap.querySelector('path')}
+   })
+ }
+ function placePins(){
+   if(!labels||(id==='joint'?temp.set(0,1,0).applyQuaternion(root.quaternion).z<.17:id||step===10&&amount<.31)){hidePins();return}
+   if(!id&&!step){
+     const front=temp.set(0,0,1).applyQuaternion(root.quaternion).z
+     const top=temp.set(0,1,0).applyQuaternion(root.quaternion).z
+     const face=top>.72?'top':front>.36?'front':front<-.36?'back':'edge'
+     if(face!==sideShown)rebuild(face)
+   }
+   const mobile=w<580,wide=w>h*1.17,sides=[[],[]]
+   for(let i=0;i<badges.length;i++){
+     const o=badges[i],{k,wrap,b}=o
+     const g=id==='joint'?(k==='face'?join.front:join.back):groups[k]
+     temp.copy(o.pt).applyMatrix4(g.matrixWorld).project(camera)
+     const x=(1+temp.x)*w/2,y=(1-temp.y)*h/2
+     const show=g.visible&&x>1&&x<w-1&&y>4&&y<h-4&&(!mobile||(step===10?i%2===0:i<2))
+     wrap.hidden=!show
+     if(!show)continue
+     const side=id==='joint'?1-i:x>=w*.5?1:0
+     let yy=y+(y<h*.5?-1:1)*h*.12
+     if(!id&&!step&&sideShown==='front')yy=h*[mobile?.17:.21,mobile?.1:.15,.78][i]
+     if(!id&&!step&&sideShown==='top')yy=h*(i?.24:.76)
+     if(id==='joint')yy=h*(i?.76:.25)
+     else if(step===10&&wide)yy=h*(i%2?.925:.072)
+     Object.assign(o,{x,y,yy,side})
+     sides[side].push(o)
+   }
+   // Read all dimensions together, then update transforms once after the movement settles.
+   const all=sides.flat()
+   for(const item of all)item.width=item.b.offsetWidth
+   for(const list of sides){
+     let last=mobile?-10:2
+     list.sort((a,b)=>a.yy-b.yy)
+     for(const o of list){o.yy=Math.max(last+(mobile?32:41),o.yy);last=o.yy}
+     last=h-(mobile?20:27)
+     for(let j=list.length-1;j>=0;j--){
+       const {x,y,yy,width,side,line,dot,b,wrap}=list[j]
+       let cy=Math.min(last,yy);last=cy-(mobile?33:42)
+       let left=side?w-width-w*.026:w*.026
+       if(!id&&step===10&&wide)left=clamp(x-width*.5+(x-w/2)*.14,6,w-width-6)
+       if(cy<15){wrap.hidden=true;continue}
+       const edge=clamp(x,left+4,left+width-4),bend=x+(edge-x)*.64
+       b.style.left=Math.round(left)+'px';b.style.top=Math.round(cy-15)+'px'
+       dot.style.left=x+'px';dot.style.top=y+'px'
+       line.setAttribute('d','M'+x+' '+y+' L'+bend+' '+cy+' H'+edge)
+     }
+   }
+   pins.classList.remove('off')
+ }
+
+ let fullRes=1,quality=1,slow=0
+ function draw(now){
+   frame=0;projected=false
+   if(w<=1||h<=1)return
+   const delta=prevTime?clamp(now-prevTime,1,48):16
+   prevTime=now
+   if(anim)transition(clamp((now-anim.time)/anim.duration,0,1))
+   if(expanding){expanding=false;arrange(step,amount);if(id!=='joint'&&id!=='press')refit()}
+   if(auto&&!anim)orbitQ((id==='joint'?.00027:.00046)*delta,0)
+   if(!pointers.size&&!anim&&!auto&&(vx||vy)){
+     orbitQ(vx*delta,vy*delta)
+     const drag=Math.exp(-delta/90);vx*=drag;vy*=drag
+     if(Math.abs(vx)+Math.abs(vy)<.00012)vx=vy=0
+   }
+   if(scale!==desired){
+     scale+=(desired-scale)*(1-Math.exp(-delta/52))
+     if(Math.abs(scale-desired)/desired<.002)scale=desired
+   }
+   const running=!!(updateKeys(now)||auto||anim||vx&&!pointers.size||vy&&!pointers.size||scale!==desired)
+   const motion=running||pointers.size>0||now<waitPins
+   // On slower devices reduce the pixel budget during long gestures only.
+   if(motion){
+     if(delta>23)slow++;else slow=Math.max(0,slow-1)
+     if(slow>=5&&quality===1&&w*h*fullRes*fullRes>485000){
+       quality=Math.max(.56,Math.min(.82,Math.sqrt(440000/(w*h))/fullRes));renderer.setPixelRatio(fullRes*quality)
+     }
+     hidePins()
+   }else{
+     if(quality!==1){quality=1;renderer.setPixelRatio(fullRes)}
+     slow=0;prevTime=0
+   }
+   presented=displayScale()
+   root.position.copy(origin).applyQuaternion(root.quaternion).negate()
+   root.position.x+=pan.x/presented;root.position.y-=pan.y/presented
+   camera.left=-w/(2*presented);camera.right=-camera.left;camera.top=h/(2*presented);camera.bottom=-camera.top
+   camera.updateProjectionMatrix()
+   renderer.render(scene,camera)
+   if(!motion)placePins()
+   if(running)wake()
+ }
+ let settle
+ function settleLater(){
+   waitPins=performance.now()+110
+   clearTimeout(settle)
+   settle=setTimeout(()=>{waitPins=0;wake()},128)
+ }
+ function resize(){
+   const width=el.clientWidth,height=el.clientHeight
+   if(!width||!height||w===width&&h===height)return
+   w=width;h=height
+   quality=1;fullRes=Math.min(window.devicePixelRatio||1,1.65,Math.sqrt(1600000/(w*h)))
+   renderer.setPixelRatio(fullRes);renderer.setSize(w,h,false)
+   if(seen){
+     finish();arrange(step,amount);refit();wake()
+   }
+ }
+ resize();new ResizeObserver(resize).observe(el)
+ let moved=false,ox=0,oy=0,pinch,panMode=false,prevDrag=0
+ function zoom(m,snap=false){
+   finish()
+   if(!manualZoom){manualZoom=true;base=scale=desired=presented}
+   desired=clamp(desired*m,base*.28,base*7)
+   if(snap||reduced)scale=desired
+   settleLater();wake()
+ }
+ function hit(e){
+   const r=el.getBoundingClientRect()
+   rays.setFromCamera(new T.Vector2((e.clientX-r.left)/w*2-1,1-(e.clientY-r.top)/h*2),camera)
+   const hit=rays.intersectObjects(root.children.filter(g=>g.visible),true)[0]
+   const m=hit?.object,k=m?.userData.part
+   if(id!=='press')return k
+   if(k==='bumper')return m.name.includes(' LB · ')?'lb':m.name.includes(' RB · ')?'rb':null
+   if(k==='triggers'&&!/^扳机(引线|插头)/.test(m.name))return m.geometry.attributes.position.getX(0)<0?'lt':'rt'
+ }
+ function touch(){
+   const [a,b]=pointers.values()
+   return {mx:(a.x+b.x)/2,my:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)}
+ }
+ el.oncontextmenu=e=>e.preventDefault()
+ el.onwheel=e=>{
+   e.preventDefault();hold()
+   const pixels=e.deltaY*(e.deltaMode===1?16:e.deltaMode===2?h:1)
+   zoom(Math.exp(-clamp(pixels,-180,180)*.00165))
+ }
+ el.onpointerdown=e=>{
+   el.setPointerCapture(e.pointerId);hold();finish()
+   panMode=e.shiftKey||e.button===2;vx=vy=0
+   if(id==='press'&&!panMode){
+     const k=hit(e)
+     if(k){surfacePointers.set(e.pointerId,k);onSurface(k,1,e.pointerId);return}
+   }
+   const x=e.clientX,y=e.clientY;pointers.set(e.pointerId,{x,y})
+   if(pointers.size===1){moved=false;ox=x;oy=y;prevDrag=e.timeStamp}
+   else {moved=true;pinch=touch()}
+   hidePins();wake()
+ }
+ el.onpointermove=e=>{
+   const last=pointers.get(e.pointerId)
+   if(!last)return
+   const x=e.clientX,y=e.clientY,dx=x-last.x,dy=y-last.y
+   last.x=x;last.y=y
+   if(pointers.size>1){const p=touch();zoom(p.d/Math.max(1,pinch.d),true);pan.x+=p.mx-pinch.mx;pan.y+=p.my-pinch.my;pinch=p;return}
+   if(!moved&&Math.hypot(x-ox,y-oy)<4)return
+   if(!moved)activePreset(null)
+   moved=true
+   if(panMode){pan.x+=dx;pan.y+=dy}
+   else{
+     const dt=clamp(e.timeStamp-prevDrag,6,42),speed=clamp(4.8/w,.005,.009)
+     orbitQ(dx*speed,dy*speed)
+     if(!reduced){
+       vx=.35*vx+.65*clamp(dx*speed/dt,-.005,.005);vy=.35*vy+.65*clamp(dy*speed/dt,-.005,.005)
+     }
+     prevDrag=e.timeStamp
+   }
+   wake()
+ }
+ function release(e){
+   const k=surfacePointers.get(e.pointerId)
+   if(k){surfacePointers.delete(e.pointerId);onSurface(k,0,e.pointerId);return}
+   if(!pointers.delete(e.pointerId))return
+   if(e.timeStamp-prevDrag>55||e.type!=='pointerup')vx=vy=0
+   if(!moved&&!id&&!panMode&&e.type==='pointerup'){const k=hit(e);if(k)onPick(k)}
+   wake()
+ }
+ el.onpointercancel=el.onpointerup=el.onlostpointercapture=release
+ return {
+   pose,reset,zoom,press,springs,labels(v){labels=v;wake()},
+   cover(show){if(id!=='press')return;finish();covered=show;arrange(step,amount);wake()},
+   orbit(v){if(auto===v)return;auto=v;vx=vy=0;if(v)activePreset(null);wake()},
+   preset(d){reset(d==='front'?Q():d==='back'?spin(0,pi,0):spin(pi/2,0,0),d)},
+   clasp(f){
+     if(id!=='joint')return
+     finish()
+     const from=amount
+     amount=f
+     start(root.quaternion.clone(),step,from,f,790)
+   },
+   expand(f){finish();amount=f;expanding=true;settleLater();wake()}
+ }
+}

@@ -9,7 +9,6 @@
 <meta property="og:title" content="8BitDo Ultimate C · 手柄拆解实验室">
 <meta property="og:description" content="8BitDo Ultimate C 游戏手柄交互式三维拆解实验室，支持整机展示、分步拆解、爆炸图、零件目录、实拍图集对照与标准手柄操作。">
 <meta property="og:type" content="website">
-
 <style>/* Studio stage */
 :root{--ink:#181c1b;--sub:#535e59;--muted:#606963;--blue:#147455;--action:#19815c;--hair:#17241918;--gray:#f0f2ef;--ease:cubic-bezier(.19,1,.28,1);--outer:clamp(24px,3.5vw,78px);--head:clamp(64px,8.5dvh,88px);--strip:clamp(113px,15dvh,154px);--icon:42px;--rail:66px;--bottom:74px}
 *{box-sizing:border-box}
@@ -46,6 +45,10 @@ header{position:relative;z-index:3;padding:0 var(--outer);justify-content:space-
 #lab{display:grid;grid-template-columns:minmax(0,1fr) clamp(315px,min(27.5vw,49dvh),510px);gap:3.3vw;padding:0 6.2vw 0 var(--outer);min-height:0;background:radial-gradient(ellipse 49% 74% at 32% 48%,#fdfef9 0%,#edf0e990 68%,transparent 100%),linear-gradient(114deg,#f3f5f2 4%,#f6f7f4 54%,#f9faf9);overflow:hidden}
 #stage,aside{position:relative;min-width:0;min-height:0}
 #stage{isolation:isolate}
+#springs{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;align-items:center;justify-content:center;gap:7px;padding:0 16px;height:38px;font-size:13px;font-weight:600;white-space:nowrap;border-radius:24px;background:#fffffff5;box-shadow:0 3px 14px #2833230c,0 0 0 1px #28332312;transition:background .18s,color .18s}
+#springs[aria-pressed=true]{background:#242a26;color:white}
+#springs[aria-pressed=true] svg{color:#ffb543}
+#springs[hidden]{display:none}
 #plot,#pins,#fallback,#dial,#shade{position:absolute;inset:17px 0 var(--bottom) var(--rail)}
 #dial,#shade{pointer-events:none;container-type:size}
 #dial::before,#dial::after{content:"";position:absolute;inset:0;margin:auto;width:min(83cqw,90cqh);aspect-ratio:1;border-radius:50%}
@@ -79,6 +82,23 @@ header{position:relative;z-index:3;padding:0 var(--outer);justify-content:space-
 #clasp{background:var(--ink);color:white}
 #spacing{width:min(17vw,300px);height:26px;accent-color:var(--action)}
 #percent{min-width:42px;font-variant-numeric:tabular-nums}
+#tryKeys{display:flex;gap:5px;touch-action:none;-webkit-touch-callout:none}
+#tryKeys button{position:relative;gap:8px;padding-inline:15px;height:42px;font-size:14px;font-weight:700;letter-spacing:.03em;color:var(--ink);background:white;border-radius:12px;box-shadow:0 2px 0 #193e271c,0 3px 9px #1730260d;touch-action:none}
+#tryKeys [data-testkey=rb]{margin-left:9px}
+#tryKeys button.selected{color:var(--blue);box-shadow:0 0 0 1.5px var(--action) inset,0 2px 0 #193e271c}
+#tryKeys button[aria-pressed=true]{color:white;background:var(--blue);transform:translateY(2px);transition-duration:.06s;box-shadow:inset 0 2px 4px #00190f38}
+#tryKeys kbd{min-width:18px;height:19px;font-size:11px;color:var(--sub)}
+#tryKeys [aria-pressed=true] kbd{background:#fff3;color:inherit}
+[data-scene=press] #gap label{font-weight:700;color:var(--blue)}
+@media(pointer:coarse),(max-width:1030px){#tryKeys kbd{display:none}}
+@media(max-width:970px){
+ [data-scene=press] #under{flex-wrap:nowrap;gap:10px}
+ [data-scene=press] #spacing{width:clamp(68px,12vw,118px)}
+ #tryKeys button{padding-inline:0;width:clamp(36px,5.4vw,50px);height:38px;font-size:13px}
+ #tryKeys [data-testkey=rb]{margin-left:4px}
+ [data-scene=press] #gap{padding:0 10px;height:38px;gap:6px;font-size:13px}
+ [data-scene=press] #percent{min-width:35px}
+}
 #pins{pointer-events:none;transition:opacity .15s}#pins.off{opacity:0;visibility:hidden}#pins.off button{pointer-events:none}
 .pin{position:absolute;pointer-events:none;inset:0}
 .pin svg.leader{position:absolute;inset:0;width:100%;height:100%;overflow:visible;stroke:#58675baf;fill:none;stroke-width:1}
@@ -257,6 +277,15 @@ dialog{margin:auto}
  [data-scene=joint] #under{gap:4px}
  [data-scene=joint] #gap{flex-basis:100%;height:28px;justify-content:center;background:none;box-shadow:none}
  [data-scene=joint] #spacing{width:48vw}
+ [data-scene=press]{--bottom:96px}
+ [data-scene=press] #under{display:grid;grid-template-columns:1fr;grid-template-rows:38px 43px;gap:6px}
+ [data-scene=press] #gap{grid-row:1;justify-self:end;gap:5px;font-size:12px;padding:0 8px}
+ [data-scene=press] #spacing{width:clamp(58px,22vw,152px)}
+ [data-scene=press] #percent{min-width:32px}
+ #tryKeys{justify-self:center;width:min(100%,396px);gap:7px}
+ #tryKeys button{height:41px;width:auto;flex:1;border-radius:12px;font-size:14px}
+ #tryKeys [data-testkey=rb]{margin-left:11px}
+ [data-scene=press] h1{font-size:clamp(24px,7.75vw,40px)}
  aside{padding:clamp(13px,2.2dvh,24px) var(--outer);background:#fff;border-top:1px solid var(--hair)}
  #panel{grid-template-columns:minmax(0,1fr) 40%;column-gap:4%;row-gap:13px;--size:41px}
  .reference{grid-column:2;grid-row:1/3;align-self:center;height:auto;aspect-ratio:4/3;min-height:0;border-radius:13px}
@@ -305,6 +334,7 @@ dialog{margin:auto}
  #panel{grid-template-columns:minmax(0,1fr) 38%}
  .actions .clip{font-size:11px;padding-inline:6px}
  .actions:has(.clip) .primary kbd,.reference>i{display:none}
+ [data-scene=press] #spacing{width:18vw}
 }
 @media(max-height:740px) and (orientation:portrait){
  :root{--head:90px;--strip:86px;--bottom:68px}
@@ -354,7 +384,6 @@ dialog{margin:auto}
  .reference{height:122px}
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
-
 </style>
 </head>
 <body>
@@ -385,6 +414,10 @@ dialog{margin:auto}
   <div id="plot" tabindex="0" role="application" aria-label="拖动旋转，滚轮或双指缩放，点选零件"></div>
   <div id="fallback"><img alt="手柄渲染图"><p hidden>图解模式 · WebGL 2 未启用</p></div>
   <div id="pins"></div>
+  <button id="springs" aria-pressed="false" hidden>
+   <svg viewBox="0 0 28 20" width="26" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="M2 15h3l3-10c1-4 4-4 3 1l-2 8c-1 5 2 5 3 1l3-10c1-4 4-4 3 1l-2 8c-1 5 2 5 3 1l3-10h4"/></svg>
+   <span>看回位簧</span>
+  </button>
   <div id="bar">
    <button id="labels" aria-pressed="true" aria-label="标注 · Y" data-tip="标注 · Y"><i data-i="tag"></i></button>
    <button id="orbit" aria-pressed="false" aria-label="自动旋转" data-tip="自动旋转"><i data-i="orbit"></i></button>
@@ -401,6 +434,12 @@ dialog{margin:auto}
     <span id="pickHint"><i data-i="cursor"></i>点选零件</span>
    </div>
    <button id="clasp" hidden><i data-i="layers"></i><span>扣合</span></button>
+   <div id="tryKeys" role="group" aria-label="按住试按，松开回位" hidden>
+    <button data-testkey="lt" aria-label="左扳机 LT" aria-keyshortcuts="Q" title="左扳机 · Q">LT<kbd>Q</kbd></button>
+    <button data-testkey="lb" aria-label="左肩键 LB" aria-keyshortcuts="W" title="左肩键 · W">LB<kbd>W</kbd></button>
+    <button data-testkey="rb" aria-label="右肩键 RB" aria-keyshortcuts="O" title="右肩键 · O">RB<kbd>O</kbd></button>
+    <button data-testkey="rt" aria-label="右扳机 RT" aria-keyshortcuts="P" title="右扳机 · P">RT<kbd>P</kbd></button>
+   </div>
    <div id="gap" hidden><label for="spacing">间距</label><input id="spacing" type="range" min="0" max="115" value="100"><output id="percent">100%</output></div>
   </div>
  </section>
@@ -434,11 +473,12 @@ dialog{margin:auto}
    <div><kbd class="key a">A</kbd>确认 / 下一步</div><div><kbd class="key b">B</kbd>返回</div>
    <div><kbd class="key x">X</kbd>实拍</div><div><kbd class="key y">Y</kbd>标注</div>
    <div><kbd>←</kbd><kbd>→</kbd>切换步骤</div><div><kbd>空格</kbd>播放 / 暂停</div>
+   <div><kbd>Q</kbd><kbd>W</kbd>试按 LT / LB</div><div><kbd>O</kbd><kbd>P</kbd>试按 RB / RT</div>
   </div>
   <div class="padState"><i data-i="pad"></i><span>支持键盘和标准手柄</span></div>
   <small>按实拍比例重建 · 仅供结构展示</small>
  </div>
 </dialog>
-<script src="/teardown/app.js" defer></script>
+<script src="./teardown/app.js?v=6a9261ce7c3b0472" defer></script>
 </body>
 </html>

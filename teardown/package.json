@@ -1,0 +1,12 @@
+{
+  "dependencies": {
+    "esbuild": "^0.25.12",
+    "three": "^0.170.0"
+  },
+  "scripts": {
+    "build": "node build.cjs",
+    "export": "node src/export.mjs",
+    "test": "node check/smoke.cjs && node check/smoke.cjs --still && node check/pad-test.mjs && node check/interface-test.mjs && node check/bumper-motion.mjs && node check/bumper-motion.mjs --packed && node check/trigger-fit.mjs --strict"
+  },
+  "type": "module"
+}
