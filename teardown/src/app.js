@@ -11,6 +11,8 @@ const num=v=>String(v).padStart(2,'0'),act=(id,fn)=>$('#'+id).onclick=fn
 const paths={
  book:'M12 6Q8 2 2 4v15q6-2 10 1 4-3 10-1V4q-6-2-10 2v14',
  save:'M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5',
+ upload:'M12 15V3m-5 5 5-5 5 5M4 15v5h16v-5',
+ pin:'M12 17v5M9 4h6l1 6 3 3v2H5v-2l3-3 1-6Z',
  motion:'M6 19v-9a2 2 0 0 1 4 0v4-5a2 2 0 0 1 4 0v5-3a2 2 0 0 1 4 0v4-1a2 2 0 0 1 4 0v2q0 4-4 6H9l-6-6q-2-3 1-3l2 2M5 6a4 4 0 0 1 7-2',
  xray:'M3 8V4h4m10 0h4v4M3 16v4h4m10 0h4v-4M2 12h20M7 9l5-3 5 3M7 15l5 3 5-3',
  stick:'M4 17l5-3h6l5 3v3H4zM11 15V9m2 6V9M8 6a4 4 0 1 0 8 0 4 4 0 1 0-8 0Z',
@@ -47,14 +49,14 @@ const ids=Object.keys(parts), panel=$('#panel'),gallery=$('#gallery'),manual=$('
 const short=['整机','后壳','扳机','马达','排线','主板','摇杆','按键','副板','功能键','全展开']
 const modes=['整机','拆解步骤','爆炸图']
 const lab=$('#lab')
-let spreadLevel=100,originPart=null,preferred=null,covered=false
+let spreadLevel=100,originPart=null,preferred=null,covered=false,shellOpen=false
 const demo=k=>Object.hasOwn(demos,k)
 const sound=mechanicalSound()
 let lens='all',xray=false,linked=false,audible=false,fromPhoto=null
-let socket=false
+let socket=false,peekPic=0,peekX=0,peekY=0,peekDrag=null
 const axesKeys=new Set()
 const reading=$('#reading')
-const study=createStudy({$,all,icon,choose,hold,showPic,host:window})
+const study=createStudy({$,all,icon,hold,choose,showPic,host:window,onToggle:()=>remember(),pinPic:n=>showPeek(n)})
 let pendingOpen=false,resumeStudy=false
 const photoStage=imageStage($('.galleryBody'),$('#large'),{className:'expand',swipe:d=>showPic(photo+d)})
 const sheetStage=imageStage($('.paper'),$('#sheet img'),{className:'zoomed',onZoom:z=>{
@@ -68,22 +70,32 @@ const sources=new Map(), releases=new Map()
 const travel={lt:0,lb:0,rb:0,rt:0}
 let selected='lt'
 
-const currentPhoto=()=>fromPhoto??(id==='stick'?7:demo(id)?(id==='press'&&covered?2:lens==='switch'?16:3):id?parts[id].photo:step===0&&preferred==='back'?2:steps[step][2])
+const currentPhoto=()=>fromPhoto??(id==='stick'?(shellOpen?13:7):demo(id)?(id==='press'&&covered?2:lens==='switch'?16:3):id?parts[id].photo:step===0&&preferred==='back'?2:steps[step][2])
 const key=k=>'<kbd aria-hidden="true" class="key '+k+'">'+k.toUpperCase()+'</kbd>'
 const directions=[
-  'Xbox 有线手柄','卸下 4 颗 T6 内梅花螺钉，松开边缘卡扣。','拔下插头，卸下两端十字螺钉。','拔下插头，取出左右马达。','松开插座，抽出蓝尾排线。','卸下 2 颗十字螺钉，连同摇杆抬起。','沿轴拔出杆帽，分开导光圈。','揭开胶垫，取出两组按键。','卸下 3 颗十字螺钉，抬起副板。','取出胶垫、功能键和透光件。','24 组零件'
+  '以 8BitDo Ultimate C (82CF) 为样本，完成 10 步实物拆解、三维重建与工业设计原理实训。','卸下 4 颗 T6 内梅花螺钉，松开边缘卡扣。','拔下插头，卸下两端十字螺钉。','拔下插头，取出左右马达。','松开插座，抽出蓝尾排线。','卸下 2 颗十字螺钉，连同摇杆抬起。','沿轴拔出杆帽，分开导光圈。','揭开胶垫，取出两组按键。','卸下 3 颗十字螺钉，抬起副板。','取出胶垫、功能键和透光件。','24 组零件按装配层级展开'
 ]
-const wordmark=`<svg class="wordmark" aria-hidden="true" viewBox="0 0 582 88" fill="currentColor"><g transform="translate(13,2) skewX(-8)">
-<path d="M1 1h19v49q0 17 15.5 17T51 50V1h19v49q0 34-35 34T1 50Z"/>
-<path d="M78 1h18v81H78zM109 6h18v15h17v14h-17v24q0 8 8 8h9v15h-14q-21 0-21-20V35h-8V21h8zM151 21h18v61h-18zM151 0h18v14h-18z"/>
-<path d="M178 21h17v7q6-9 18-9 14 0 19 10 7-10 20-10 22 0 22 24v39h-18V46q0-12-10-12t-11 12v36h-18V46q0-12-10-12-11 0-11 12v36h-18Z"/>
-<path fill-rule="evenodd" d="M324 21h18v61h-18v-6q-5 8-16 8-28 0-28-33 0-32 28-32 11 0 16 8Zm-13 13q-13 0-13 17.5T311 69q14 0 14-17.5T311 34Z"/>
-<path d="M355 6h18v15h17v14h-17v24q0 8 8 8h9v15h-14q-21 0-21-20V35h-8V21h8Z"/>
-<path fill-rule="evenodd" d="M455 57h-43q1 13 14 13 8 0 11-6h18q-5 20-30 20-31 0-31-33 0-32 31-32 31 0 30 33Zm-43-12h26q-1-12-13-12t-13 12Z"/>
-<path d="M563 30h-20q-3-13-18-13-21 0-21 25t21 25q15 0 18-14h20q-4 31-39 31-41 0-41-42t41-42q34 0 39 30Z"/></g></svg>`
-const titles=['Ultimate C','打开后壳','取下扳机总成','取出马达','分离排线','提起主板','取下杆帽','分离按键','拆下副板','取出功能键','结构爆炸图']
+const titles=['从一只手柄学工业设计','打开后壳','取下扳机总成','取出马达','分离排线','提起主板','取下杆帽','分离按键','拆下副板','取出功能键','结构爆炸图']
 const notes={
  face:'固定摇杆与按键。',caps:'包胶凹面，侧壁防滑。',rings:'引导摇杆周围的灯光。',abxy:'底部定位脚限制转动。',dpad:'绕中心支点按压。',home:'透光套位于导航键下方。',menu:'按压中央副板的触点。',rubberAB:'按下后接通碳膜触点。',rubberD:'把压力传到金属弹片。',rubberM:'为功能键提供回弹。',key:'连接功能键和肩键。',keyBolts:'3 颗十字螺钉固定副板。',ffc:'连接主板和按键副板。',sticks:'双轴摇杆固定在主板上。',main:'上沿 USB-C，下沿 3.5 mm 耳麦插座。',mainBolts:'2 颗十字螺钉固定主板下沿。',big:'偏心块带 6 层配重片。',small:'偏心块带 4 层配重片。',bumper:'连杆触发副板上的微动开关。',triggers:'扳机绕支架转动，霍尔元件感应磁臂位移。',beam:'3 颗深色十字螺钉随支架移出。',beamScrews:'2 颗银色十字螺钉固定横梁。',back:'内侧可见纵筋、连筋与扣座。',screws:'4 颗 T6 内梅花螺钉。',joint:'拖动滑杆，观察卡舌回弹。',press:'按住模型或下方按键，松开回位。',stick:'拖动左右摇杆，松手回中。'
+}
+function labTask(){
+ if(id==='joint')return {head:'实验任务 01 · 卡扣退让',body:'拖动下方滑杆从 100% 推至 0%，观察卡舌如何先向内退让、越过扣座后再回弹锁紧。',part:'screws',label:'记入「外壳螺钉与卡扣」笔记'}
+ if(id==='press'){
+   const byLens={
+     all:['握持手感对比','同时按住 LT/RT 与 LB/RB（或按 Q/W/O/P），对比扳机的线性行程与肩键的瞬时触发。','triggers','记入「左右扳机」笔记'],
+     rear:['背面空间检查','观察后壳握把空腔与磁臂摆动范围，留意扳机轴位与外壳壁面的避让间隙。','triggers','记入「左右扳机」笔记'],
+     spring:['扭簧储能观察','缓慢拖动 LT 滑杆，观察扭簧固定脚如何抵住横梁槽位、活动脚随扳机扭转储能。','triggers','记入「左右扳机」笔记'],
+     switch:['副板微动触发','按住 LB 或 RB，观察连杆末端缓冲胶垫如何沿斜向精准压下副板背面的微动柱塞。','bumper','记入「肩键与连杆」笔记']
+   }[lens]
+   return {head:'实验任务 02 · '+byLens[0],body:byLens[1],part:byLens[2],label:byLens[3]}
+ }
+ if(id==='stick'){
+   return shellOpen
+     ?{head:'实验任务 03 · 裸板灯珠联动',body:'前壳已移开：倾斜摇杆并旋转视角，观察主板外围 2×12 颗贴片 LED 与金属万向轴座的联动空间。',part:'sticks',label:'记入「摇杆模组」笔记'}
+     :{head:'实验任务 03 · 导光圈追光',body:'拖动左右摇杆（或用 WASD / IJKL），观察半透明导光圈如何把离散灯珠柔化成连续追光弧。',part:'rings',label:'记入「摇杆导光圈」笔记'}
+ }
+ return null
 }
 const buttonIcon=i=>'<i>'+icon(i)+'</i>'
 const tiles=(s,i)=>'<button data-step="'+i+'" title="跳到'+steps[i][0]+([1,2,6].includes(i)?' · 可互动':'')+'" aria-label="'+steps[i][0]+'"><div><img src="'+thumbs[steps[i][2]-1]+'" alt="">'+([1,2,6].includes(i)?'<strong class="playable" aria-label="可互动">'+icon(i===6?'stick':'motion')+'</strong>':'')+'<i aria-hidden="true"></i></div><span><b>'+num(i)+'</b>'+s+'</span></button>'
@@ -196,13 +208,41 @@ function showPic(n){
  all('#thumbs button').forEach((b,i)=>b.setAttribute('aria-pressed',i+1===photo))
  focusTile($('#thumbs [aria-pressed=true]'))
 }
+function showPeek(n){
+ peekPic=(n-1+photos.length)%photos.length+1
+ const peek=$('#peek'),img=$('#peekImg')
+ img.src=photos[peekPic-1];img.alt=captions[peekPic-1]
+ $('#peekNum').textContent='实拍 '+num(peekPic)+' / '+photos.length
+ $('#peekCap').textContent=captions[peekPic-1]
+ peek.hidden=false
+}
+function closePeek(){$('#peek').hidden=true}
+const peekEl=$('#peek'),peekHead=$('.peekHead')
+peekHead.onpointerdown=e=>{
+ if(e.target.closest('button')||e.button!==0)return
+ peekHead.setPointerCapture?.(e.pointerId)
+ peekDrag={id:e.pointerId,x:e.clientX-peekX,y:e.clientY-peekY}
+ peekEl.classList.add('moving')
+}
+peekHead.onpointermove=e=>{
+ if(!peekDrag||e.pointerId!==peekDrag.id)return
+ const stage=$('#stage'),sw=stage.clientWidth||640,sh=stage.clientHeight||480
+ const pw=peekEl.offsetWidth||228,ph=peekEl.offsetHeight||210
+ peekX=Math.max(-(sw-pw-20),Math.min(10,e.clientX-peekDrag.x))
+ peekY=Math.max(-(sh-ph-24),Math.min(60,e.clientY-peekDrag.y))
+ peekEl.style.transform='translate3d('+Math.round(peekX)+'px,'+Math.round(peekY)+'px,0)'
+}
+peekHead.onpointerup=peekHead.onpointercancel=peekHead.onlostpointercapture=e=>{
+ if(!peekDrag||e.pointerId!==peekDrag.id)return
+ peekDrag=null;peekEl.classList.remove('moving')
+}
 function renderPhoto(){
  const im=currentPhoto(),box=$('.reference')
  if(box.dataset.pic===String(im))return
  box.dataset.pic=im
- box.setAttribute('aria-label','实拍 '+num(im)+' '+captions[im-1]+'，点击查看')
+ box.setAttribute('aria-label','实拍取证 '+num(im)+' '+captions[im-1]+'，点击放大查看')
  box.title=captions[im-1]+' · X'
- box.innerHTML='<img src="'+photos[im-1]+'" alt="'+captions[im-1]+'"><span>'+key('x')+'实拍<small>'+num(im)+'</small></span><i>'+icon('full')+'</i>'
+ box.innerHTML='<img src="'+photos[im-1]+'" alt="'+captions[im-1]+'"><span>'+key('x')+'实拍取证<small>'+num(im)+'</small></span><i>'+icon('full')+'</i>'
  if(!view)fallback.src=!id&&step===0&&!preferred?cover[0]:!id&&step===10?cover[1]:photos[im-1]
 }
 function menu(open){
@@ -221,13 +261,22 @@ function readDetails(open){
  const keys=id?mates(id):step===0?['face','back','main']:step===10?[]:ids.filter(k=>parts[k].step===step)
  $('.related').innerHTML=keys.map(k=>'<button data-related="'+k+'"><em>'+num(parts[k].n)+'</em>'+parts[k].name+buttonIcon('next')+'</button>').join('')
 }
+function syncLabTask(){
+ const task=labTask()
+ if(!task)return
+ const head=$('#labTaskHead'),body=$('#labTaskBody'),link=$('.taskLink')
+ if(head)head.textContent=task.head
+ if(body)body.textContent=task.body
+ if(link){link.dataset.learn=task.part;link.innerHTML=task.label+icon('arrow')}
+}
 function syncLens(){
  all('[data-lens]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.lens===lens))
  if(id==='press')$('#panel .copy p').textContent=lens==='spring'?'一脚抵住横梁，一脚随扳机转动。':lens==='switch'?'按 LB 或 RB，观察胶垫推动柱塞。':lens==='rear'?'从背面观察扳机转动和肩键行程。':notes.press
+ syncLabTask()
 }
 function remember(replace=false){
  if(!window.history)return
- const hash=makeRoute(step,id,lens,covered,xray,linked,preferred,socket,fromPhoto)
+ const hash=makeRoute(step,id,lens,covered,xray,linked,preferred,socket,fromPhoto,shellOpen,study.active())
  if(window.location.hash===hash)return
  try{window.history[replace||playing?'replaceState':'pushState'](null,'',hash)}
  catch{if(window.location.hash!==hash)window.location.hash=hash}
@@ -238,15 +287,16 @@ function loadRoute(){
  const r=readRoute(window.location.hash)
  hold();menu(false)
  for(const dlg of all('dialog'))if(dlg.open)dlg.close()
- id=r.id;step=r.step;preferred=r.preset;covered=r.cover;lens=r.lens;linked=r.context;xray=r.xray
+ id=r.id;step=r.step;preferred=r.preset;covered=r.cover;shellOpen=r.shell;lens=r.lens;linked=r.context;xray=r.xray
  mode=step===10?2:step?1:0;originPart=null;fromPhoto=r.photo;socket=r.socket;spreadLevel=100
  update(false)
+ if(r.study&&parts[id])study.open(id,true)
 }
 function clearMode(){
- covered=false;linked=false;xray=false;lens='all';fromPhoto=null;preferred=null;socket=false
+ covered=false;shellOpen=false;linked=false;xray=false;lens='all';fromPhoto=null;preferred=null;socket=false
 }
 function update(write=true){
- study.close()
+ study.close(false,true)
  const close=demo(id),press=id==='press',full=!id&&step===10,hero=!id&&!step,d=parts[id]
  clearKeys()
  all('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',!close&&mode===+b.dataset.mode))
@@ -268,6 +318,7 @@ function update(write=true){
  $('#mechanics').setAttribute('aria-pressed',close)
  $('#plot').setAttribute('aria-label',press?'按住扳机或肩键试按':id==='stick'?'拖动摇杆，或用 WASD 和 IJKL 移动':'拖动旋转，方向键旋转，加减号缩放，点选零件')
  $('#gap').hidden=!(full||press||id==='joint');$('#clasp').hidden=id!=='joint';$('#tryKeys').hidden=!press
+ $('#stickHint').hidden=id!=='stick'
  $('.views').hidden=close||full
  $('#hint').hidden=close||full
  $('#pickHint').hidden=!!id
@@ -276,24 +327,27 @@ function update(write=true){
  $('#spacing').value=press?0:close?100:spreadLevel;syncGap()
  lab.dataset.scene=hero?'hero':full?'exploded':close?id:id?'detail':'step'
  lab.dataset.tone=['caps','triggers','beam','bumper','rubberAB','rubberD','rubberM','abxy','dpad','menu','sticks'].includes(id)||(!id&&[2,3,6,7,9,10].includes(step))?'lift':'base'
- const tag=id==='stick'?'灯光效果示意':press?'回位簧 · 据同系列推定':close?'卡扣示意':id?'零件 '+num(d.n)+' / 24':hero?'8BitDo':full?'Ultimate C':'步骤 '+num(step)+' / 10'
+ const tag=id==='stick'?'实验 03 · 灯光效果示意':press?'实验 02 · 回位簧据同系列推定':close?'实验 01 · 边缘卡扣示意':id?'零件 '+num(d.n)+' / 24':hero?'拆解样本 · 8BitDo Ultimate C (82CF)':full?'24 组零件总览':'步骤 '+num(step)+' / 10'
  const name=id==='stick'?'摇杆与灯环':press?'扳机与肩键':close?'边缘卡扣':id?d.name:titles[step]
- const info=id?notes[id]:directions[step]
- const line=hero?'<span class="modelNo">82CF</span>':''
- const media='<button class="reference"></button>'
- const label=id?'返回'+(close&&originPart?parts[originPart].name:modes[mode]):hero?'开始拆解':full?'高清标注图':step===9?'全部展开':'下一步'
+ const info=id==='stick'&&shellOpen?'前壳已取下，可直接观察主板灯珠与摇杆机构联动。':id?notes[id]:directions[step]
+ const metrics=hero?'<div class="heroMetrics"><span><b>10</b>步实拆</span><span><b>24</b>组 3D 零件</span><span><b>24</b>张实拍显微</span><span><b>4</b>大专题</span></div>':''
+ const media='<div class="mediaCard"><button class="reference"></button><button class="pinRef" data-pinref aria-label="固定到工作台并排对照" title="固定到工作台并排对照">'+icon('pin')+'<span>并排对照</span></button></div>'
+ const label=id?'返回'+(close&&originPart?parts[originPart].name:modes[mode]):hero?'按拆解步骤学习':full?'高清标注图':step===9?'全部展开':'下一步'
  const action='<button class="primary" data-do title="'+label+' · '+(id?'B':'A')+'">'+key(id?'b':'a')+'<span>'+label+'</span>'+buttonIcon(id?'return':full?'full':'arrow')+'</button>'
- const extra=full?'<button class="secondary" data-rejoin aria-label="重新装配" data-tip="重新装配">'+buttonIcon('reset')+'</button>':
+ const extra=hero?'<button class="secondary clip" data-archive>成果总览</button>':
+   full?'<button class="secondary" data-rejoin aria-label="重新装配" data-tip="重新装配">'+buttonIcon('reset')+'</button>':
    press?'<button class="secondary clip" data-cover>'+(covered?'取下后壳':'装上后壳')+'</button>':
-   (!id&&step===6||['caps','rings','sticks'].includes(id))?'<button class="secondary clip" data-demo="stick">试摇杆</button>':
-   (!id&&step===2||id==='triggers'||id==='bumper')?'<button class="secondary clip" data-press>试按四键</button>':
-   ((!id&&step===1||id==='back'||id==='face')?'<button class="secondary clip" data-joint>卡扣示意</button>':'')
- const lesson=close?'':study.prompt(step,id)
- const meta='<div class="meta"><span>'+tag+'</span>'+(close?'':'<button data-read aria-expanded="false" aria-controls="reading">'+buttonIcon('info')+'结构细节</button>')+'</div>'
- panel.innerHTML='<div class="copy"><div class="heading"><h1>'+(hero?'<span class="sr">'+name+'</span>'+wordmark:name)+'</h1></div><p>'+info+line+'</p>'+meta+'</div>'+media+lesson+'<div class="actions">'+action+extra+'</div>'
+   id==='stick'?'<button class="secondary clip" data-shell>'+(shellOpen?'装上前壳':'取下前壳')+'</button>':
+   (!id&&step===6||['caps','rings','sticks'].includes(id))?'<button class="secondary clip" data-demo="stick">做摇杆实验</button>':
+   (!id&&step===2||id==='triggers'||id==='bumper')?'<button class="secondary clip" data-press>做手感实验</button>':
+   ((!id&&step===1||id==='back'||id==='face')?'<button class="secondary clip" data-joint>做卡扣实验</button>':'')
+ const task=close?labTask():null
+ const lesson=hero?study.heroThemes():task?'<div class="labTask"><span id="labTaskHead">'+task.head+'</span><p id="labTaskBody">'+task.body+'</p><button class="taskLink" data-learn="'+task.part+'">'+task.label+icon('arrow')+'</button></div>':study.prompt(step,id)
+ const meta='<div class="meta"><span>'+tag+'</span>'+(!close&&!id?'<button data-read aria-expanded="false" aria-controls="reading">'+buttonIcon('info')+(hero?'样本说明':'本步零件')+'</button>':'')+'</div>'
+ panel.innerHTML='<div class="copy">'+meta+'<div class="heading"><h1>'+name+'</h1></div>'+(hero?metrics:'<p>'+info+'</p>')+'</div>'+media+lesson+'<div class="actions">'+action+extra+'</div>'
  lab.style.setProperty?.('--position',(step*24)+'deg')
  syncLens();renderPhoto()
- if(view){view.pose({step,id,labels,lens,covered,xray,linked,socket});if(preferred)view.preset(preferred)}
+ if(view){view.pose({step,id,labels,lens,covered,shellOpen,xray,linked,socket});if(preferred)view.preset(preferred)}
  if(write)remember()
 }
 function go(n,auto=false){
@@ -367,7 +421,7 @@ document.addEventListener('click',e=>{
    choose(a.demo,a.focus)
  }
  if(a.axis){selected=a.axis;sliderState()}
- if(a.lens){hold();lens=a.lens==='spring'&&lens==='spring'?'all':a.lens;fromPhoto=null;syncLens();renderPhoto();view?.inspect(lens);remember()}
+ if(a.lens){hold();lens=a.lens!=='all'&&lens===a.lens?'all':a.lens;fromPhoto=null;syncLens();renderPhoto();view?.inspect(lens);remember()}
  if(a.mode)go([0,step>0&&step<10?step:1,10][a.mode])
  if('joint'in a)choose('joint')
  if('press'in a)choose('press')
@@ -377,6 +431,15 @@ document.addEventListener('click',e=>{
    view?.cover(covered)
    fromPhoto=null;renderPhoto();remember()
  }
+ if('shell'in a&&id==='stick'){
+   shellOpen=!shellOpen
+   b.textContent=shellOpen?'装上前壳':'取下前壳'
+   $('#panel .copy p').textContent=shellOpen?'前壳已取下，可直接观察主板灯珠与摇杆机构联动。':notes.stick
+   syncLabTask()
+   view?.shell(shellOpen)
+   fromPhoto=null;renderPhoto();remember()
+ }
+ if('pinref'in a)showPeek(currentPhoto())
  if(a.step)go(+a.step)
  if(a.part)choose(a.part)
  if(a.pic)showPic(+a.pic)
@@ -392,7 +455,16 @@ document.addEventListener('click',e=>{
 act('prev',()=>go(step-1));act('next',()=>go(step+1))
 act('speed',()=>{speed=speed===1?1.5:speed===1.5?2:speed===2?.5:1;$('#speed').textContent=speed+'×';schedule()})
 act('play',toggle);act('photos',()=>showPic(currentPhoto()))
-act('lastPic',()=>showPic(photo-1));act('nextPic',()=>showPic(photo+1));act('toModel',()=>{
+act('lastPic',()=>showPic(photo-1));act('nextPic',()=>showPic(photo+1))
+act('pinPhoto',()=>{const n=photo;gallery.close();showPeek(n)})
+act('peekPrev',()=>showPeek(peekPic-1));act('peekNext',()=>showPeek(peekPic+1))
+act('peekExpand',()=>showPic(peekPic));act('peekClose',closePeek)
+act('peekSize',()=>{
+ const wide=peekEl.classList.toggle('wide')
+ $('#peekSize').setAttribute('aria-pressed',wide)
+ $('#peekSize').innerHTML=icon(wide?'minus':'plus')
+})
+act('toModel',()=>{
  pendingOpen=false
  const dest=photoTarget(photo)
  gallery.close();hold();clearMode()
@@ -479,8 +551,11 @@ function steer(k){
 document.addEventListener('keydown',e=>{
  if(e.altKey||e.ctrlKey||e.metaKey||e.isComposing)return
  const k=e.key.toLowerCase()
+ if(e.target.matches('textarea')){
+   if(k==='escape')e.target.blur?.()
+   return
+ }
  if(k==='escape'&&study.active()&&!$('dialog[open]')){study.close(true);return}
- if(e.target.matches('textarea'))return
  if(k==='escape'&&!$('#demos').hidden){menu(false);$('#mechanics').focus();return}
  if(k==='escape'&&!reading.hidden){readDetails(false);return}
  const modal=$('dialog[open]')
@@ -537,7 +612,7 @@ async function init(){
     // A direct link to step 1 should land on that step instead.
     if(pendingOpen&&step===1&&!id)view.pose({step:0,id:null,labels})
     pendingOpen=false
-    view.pose({step,id,labels,lens,covered,xray,linked,socket});view.orbit(orbit)
+    view.pose({step,id,labels,lens,covered,shellOpen,xray,linked,socket});view.orbit(orbit)
     if(id==='press')for(const k in travel)if(travel[k])view.press(k,travel[k],true)
     if(preferred)view.preset(preferred)
     requestAnimationFrame(()=>{

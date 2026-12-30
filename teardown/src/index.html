@@ -32,19 +32,19 @@
    <circle cx="41.2" cy="9.5" r="2.55" fill="#ffd04c"/><circle cx="35.7" cy="15" r="2.55" fill="#6bb5ff"/>
    <circle cx="46.7" cy="15" r="2.55" fill="#ff776c"/><circle cx="41.2" cy="20.5" r="2.55" fill="#66dc88"/>
   </svg>
-  拆解学习与实践
+  拆解学习与实践<span class="brandSub">82CF 实训成果</span>
  </div>
  <nav class="tabs" aria-label="展示模式">
-  <button data-mode="0" aria-pressed="true"><i data-i="pad"></i>整机</button><button data-mode="1"><i data-i="layers"></i>分步拆解</button><button data-mode="2"><i data-i="explode"></i>爆炸图</button>
-  <button id="mechanics" aria-expanded="false" aria-controls="demos"><i data-i="motion"></i>机械互动</button>
+  <button data-mode="0" aria-pressed="true"><i data-i="pad"></i>总览</button><button data-mode="1"><i data-i="layers"></i>分步拆解</button><button data-mode="2"><i data-i="explode"></i>爆炸图</button>
+  <button id="mechanics" aria-expanded="false" aria-controls="demos"><i data-i="motion"></i>结构实验</button>
  </nav>
- <div id="demos" hidden aria-label="选择机械互动">
-  <button data-demo="joint"><i data-i="layers"></i>卡扣示意<i data-i="next"></i></button>
-  <button data-demo="press"><i data-i="motion"></i>试按四键<i data-i="next"></i></button>
-  <button data-demo="stick"><i data-i="stick"></i>摇杆与灯环<i data-i="next"></i></button>
+ <div id="demos" hidden aria-label="选择结构实验">
+  <button data-demo="joint"><i data-i="layers"></i><span><b>实验 01</b>卡扣回弹与退让</span><i data-i="next"></i></button>
+  <button data-demo="press"><i data-i="motion"></i><span><b>实验 02</b>扳机与肩键手感</span><i data-i="next"></i></button>
+  <button data-demo="stick"><i data-i="stick"></i><span><b>实验 03</b>摇杆与灯环联动</span><i data-i="next"></i></button>
  </div>
  <div class="tools">
-  <button id="book" aria-label="设计手册" aria-haspopup="dialog"><i data-i="book"></i><span>设计手册</span></button>
+  <button id="book" aria-label="成果与设计手册" aria-haspopup="dialog"><i data-i="book"></i><span>成果手册</span><em id="bookProgress">0/24</em></button>
   <button id="photos" aria-label="实拍图集" data-tip="实拍图集"><i data-i="picture"></i></button>
   <button data-catalog aria-label="零件目录" data-tip="零件目录"><i data-i="list"></i></button>
   <button id="help" aria-label="操作指南" data-tip="操作指南"><i data-i="help"></i></button>
@@ -94,6 +94,25 @@
    </div>
    <div id="gap" hidden><label for="spacing">间距</label><div id="selector" hidden role="group" aria-label="选择扳机"><button data-axis="lt">LT</button><button data-axis="rt">RT</button></div><input id="spacing" type="range" min="0" max="115" value="100"><output id="percent">100%</output></div>
   </div>
+  <div id="stickHint" hidden aria-hidden="true">
+   <span><i data-i="stick"></i>拖动摇杆</span>
+   <span class="mouse"><kbd>WASD</kbd><kbd>IJKL</kbd>键盘</span>
+   <span><i data-i="pad"></i>支持手柄</span>
+  </div>
+  <figure id="peek" hidden aria-label="实拍工作台对照">
+   <div class="peekHead" data-peekdrag>
+    <span id="peekNum"></span>
+    <div class="peekTools">
+     <button id="peekPrev" aria-label="上一张实拍" title="上一张"><i data-i="prev"></i></button>
+     <button id="peekNext" aria-label="下一张实拍" title="下一张"><i data-i="next"></i></button>
+     <button id="peekSize" aria-label="放大对照图" aria-pressed="false" title="放大 / 还原"><i data-i="plus"></i></button>
+     <button id="peekExpand" aria-label="在图集中打开" title="在图集中打开"><i data-i="full"></i></button>
+     <button id="peekClose" aria-label="收起对照图" title="关闭"><i data-i="x"></i></button>
+    </div>
+   </div>
+   <div class="peekFrame"><img id="peekImg" alt=""></div>
+   <figcaption id="peekCap"></figcaption>
+  </figure>
  </section>
  <aside><div id="panel" aria-live="polite"></div>
   <article id="reading" hidden aria-labelledby="readTitle"><div><h2 id="readTitle"></h2><button id="fold" aria-label="收起细节"><i data-i="x"></i></button></div><p></p><div class="related"></div></article>
@@ -102,11 +121,13 @@
    <div class="folio">
     <h2 id="studyTitle"></h2>
     <p id="principle"></p>
-    <h3>看实物<span class="evidence"><button id="boardProof" hidden aria-label="实拍 13，主板正面、摇杆与耳麦插座"><i data-i="picture"></i>主板 13</button><button id="proof"><i data-i="picture"></i><span></span><i data-i="next"></i></button></span></h3>
+    <div id="studySpec"></div>
+    <h3>看实物<span class="evidence"><button id="boardProof" hidden aria-label="实拍 13，主板正面、摇杆与耳麦插座"><i data-i="picture"></i>主板 13</button><button id="proof"><i data-i="picture"></i><span></span><i data-i="next"></i></button><button id="pinProof" aria-label="固定到工作台对照" title="固定到工作台对照"><i data-i="pin"></i>对照</button></span></h3>
     <p id="observe"></p>
     <h3>设计取舍</h3><p id="tradeoff"></p>
     <h3>动手验证</h3><p id="practice"></p>
     <div id="compare"></div>
+    <div id="studyMates"></div>
     <label for="memo">我的实践记录</label>
     <textarea id="memo" maxlength="1200" rows="3" placeholder="记录你的观察、改进方案或验证结果"></textarea>
     <div class="save"><span id="saved" role="status"></span><button data-export><i data-i="save"></i>导出笔记</button></div>
@@ -124,19 +145,20 @@
  <div id="dots" aria-label="按实拍跳转"></div>
 </section>
 <dialog id="handbook" aria-labelledby="bookTitle">
- <div class="modalHead"><h2 id="bookTitle">设计手册</h2><button data-close aria-label="关闭"><i data-i="x"></i></button></div>
+ <div class="modalHead"><h2 id="bookTitle">拆解成果与设计手册</h2><button data-close aria-label="关闭"><i data-i="x"></i></button></div>
  <div class="volume">
-  <div role="group" id="subjects" aria-label="按设计主题查看"></div>
+  <div role="group" id="subjects" aria-label="按成果总览或设计主题查看"></div>
+  <div id="overview" hidden></div>
   <h3 id="prompt"></h3><p id="method"></p>
   <div id="lessons"></div>
-  <div class="save"><span id="stats"></span><button data-export><i data-i="save"></i>导出笔记</button></div>
+  <div class="save"><span id="stats" role="status"></span><div class="saveActions"><button data-import><i data-i="upload"></i>导入笔记</button><button data-export><i data-i="save"></i>导出笔记</button></div><input id="importFile" type="file" accept=".md,.txt,text/markdown" hidden></div>
  </div>
 </dialog>
 <dialog id="catalog"><div class="modalHead"><h2>零件目录</h2><button data-close aria-label="关闭"><i data-i="x"></i></button></div><p>点选查看 · 编号对应爆炸图</p><div class="entries"></div></dialog>
 <dialog id="gallery">
  <div class="modalHead"><h2>实拍图集</h2><div id="picNum"></div><button data-close aria-label="关闭"><i data-i="x"></i></button></div>
  <div class="galleryBody"><button id="lastPic" aria-label="上一张"><i data-i="prev"></i></button><img id="large" alt=""><button id="nextPic" aria-label="下一张"><i data-i="next"></i></button></div>
- <div class="caption"><div id="picName"></div><button id="toModel"><i data-i="cube"></i>查看对应 3D 结构</button></div><div id="thumbs"></div>
+ <div class="caption"><div id="picName"></div><div class="capActions"><button id="pinPhoto"><i data-i="pin"></i>工作台对照</button><button id="toModel"><i data-i="cube"></i>查看对应 3D 结构</button></div></div><div id="thumbs"></div>
 </dialog>
 <dialog id="sheet"><div class="modalHead"><h2>结构爆炸图</h2><button id="printview" aria-label="原尺寸" title="原尺寸"><i data-i="plus"></i></button><button data-close aria-label="关闭"><i data-i="x"></i></button></div><div class="paper"><img alt="标注 24 组零件的手柄爆炸图"></div></dialog>
 <dialog id="manual" aria-labelledby="guideTitle">

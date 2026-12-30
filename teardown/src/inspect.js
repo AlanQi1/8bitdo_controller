@@ -41,18 +41,22 @@ export function readRoute(hash){
     socket:fasteners.includes(id)&&p.get('socket')==='1'&&p.get('fit')!=='1',
     lens:id==='press'&&['spring','switch','rear'].includes(p.get('lens'))?p.get('lens'):'all',
     cover:id==='press'&&p.get('cover')==='1',
+    shell:id==='stick'&&p.get('shell')==='open',
+    study:!!parts[id]&&p.get('study')==='1',
     xray:!id&&!n&&p.get('xray')==='1',context:!!parts[id]&&p.get('fit')==='1',
     preset:['front','back','top'].includes(p.get('side'))&&!demos[id]?p.get('side'):null}
 }
-export function makeRoute(step,id,lens,covered,xray,linked,preset,socket,photo){
+export function makeRoute(step,id,lens,covered,xray,linked,preset,socket,photo,shell=false,studying=false){
  const p=new URLSearchParams()
  if(id){
    p.set(demos[id]?'demo':'part',id)
    if(step!==(demos[id]??parts[id].step))p.set('step',step)
    if(id==='press'&&lens!=='all')p.set('lens',lens)
    if(id==='press'&&covered)p.set('cover',1)
+   if(id==='stick'&&shell)p.set('shell','open')
    if(parts[id]&&linked)p.set('fit',1)
    if(socket&&fasteners.includes(id))p.set('socket',1)
+   if(parts[id]&&studying)p.set('study',1)
  }else if(step===10)p.set('view','exploded')
  else if(step)p.set('step',step)
  else if(xray)p.set('xray',1)

@@ -60,10 +60,13 @@ function lights(groups) {
     const ring = mesh.userData.part === 'rings'
     if (ring) mesh.material.emissive.setHex(0x00be85)
     mesh.material.emissiveIntensity = 0
+    const levels = [0, 0]
     return (side,x,y,magnitude) => {
-      const indices = sides[side<0 ? 0 : 1]
+      const idx = side<0 ? 0 : 1
+      const indices = sides[idx]
       if (!indices.length) return
-      if (ring) mesh.material.emissiveIntensity = .64*magnitude
+      levels[idx] = magnitude
+      if (ring) mesh.material.emissiveIntensity = .64*Math.max(levels[0],levels[1])
       for (const i of indices) {
         // A brighter arc tracks the stick direction along the real lens.
         const dot = directions[2*i]*x + directions[2*i+1]*y

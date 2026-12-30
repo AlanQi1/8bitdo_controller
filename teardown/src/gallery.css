@@ -7,14 +7,17 @@
 .paper{background:#eef2ef}
 .caption{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 23px}
 #picName{padding:8px 0;text-align:left;font-weight:600}
-#toModel{gap:6px;font-size:14px;font-weight:650;color:var(--blue);padding-block:8px}
-#toModel svg{width:17px}
+.capActions{display:flex;align-items:center;gap:14px;flex-shrink:0}
+#toModel,#pinPhoto{gap:6px;font-size:14px;font-weight:650;color:var(--blue);padding-block:8px}
+#toModel svg,#pinPhoto svg{width:17px}
+#pinPhoto:hover,#toModel:hover{text-decoration:underline;text-underline-offset:4px}
 #gallery .modalHead,#sheet .modalHead{z-index:4}
 .galleryBody{height:min(58dvh,65vw,calc(91dvh - 195px))}
 #sheet .paper{height:min(77dvh,calc(91dvh - 62px))}
 @media(max-width:610px){
  .caption{padding-inline:12px;font-size:13px}
- #toModel{font-size:12px;gap:4px}
+ .capActions{gap:10px}
+ #toModel,#pinPhoto{font-size:12px;gap:4px}
  #gallery .galleryBody button{left:6px}
  #gallery .galleryBody #nextPic{right:6px}
  .galleryBody{height:min(58dvh,86vw)}

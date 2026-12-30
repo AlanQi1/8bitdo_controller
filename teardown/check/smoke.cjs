@@ -235,6 +235,11 @@ const events=[]
  const hats=visible().find(g=>g.name==='caps').children
  view.stick(-1,.7,-.4);rest()
  for(const m of hats)assert.equal(m.matrix.elements[10]<.999,m.geometry.attributes.position.getX(0)<0)
+ view.shell(true);rest();checkBounds()
+ assert(!visible().some(g=>g.name==='face'),'Front shell should hide when shell(true)')
+ assert(visible().some(g=>g.name==='sticks')&&visible().some(g=>g.name==='main'),'Gimbals and main PCB must remain visible')
+ view.shell(false);rest();checkBounds()
+ assert(visible().some(g=>g.name==='face'),'Front shell should return when shell(false)')
  view.stick(-1,0,0);rest()
  assert(hats.every(m=>m.matrix.elements[10]===1))
  go(0)

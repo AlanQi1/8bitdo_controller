@@ -70,6 +70,17 @@ const rest=[0,0]
 sample(rest,rest)
 sample([1,0],rest)
 const left=channels[0].shaft.matrix.clone()
+const rings=lamps.filter(m=>m.userData.part==='rings')
+assert(rings.length>0)
+move(1,0,.5)
+assert(channels[0].shaft.matrix.equals(left),'Coupled sticks')
+move(1,0,0)
+for(const r of rings){
+  const pos=r.geometry.attributes.position
+  let hasLeft=false
+  for(let i=0;i<pos.count;i++)if(pos.getX(i)<0){hasLeft=true;break}
+  assert.equal(r.material.emissiveIntensity,hasLeft?.64:0,'Releasing right stick dimmed active left ring')
+}
 move(1,0,1)
 assert(channels[0].shaft.matrix.equals(left),'Coupled sticks')
 sample(rest,[0,1])

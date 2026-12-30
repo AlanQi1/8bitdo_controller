@@ -21,6 +21,7 @@ const bodyPoints={back:{back:[-36,1,-20],screws:[65.3,-53,-28.1],triggers:[-44.5
 
 const smooth=(x,a=0,b=1)=>T.MathUtils.smoothstep(x,a,b)
 const mounted=new Set(['face','caps','rings','abxy','dpad','home','menu','bumper','triggers','beam','back','screws','main'])
+const faceUnit=new Set(['face','abxy','dpad','home','menu'])
 const board=new Set(['main','sticks','caps','rings'])
 const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches
 export async function viewer(onPick,hold,onSurface=()=>{},options={}){
@@ -100,7 +101,7 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    }
    return active
  }
- let covered=false,lens='all',xray=false,linked=false
+ let covered=false,shellOpen=false,lens='all',xray=false,linked=false
  self.packed82=null
  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,powerPreference:'high-performance'})
  const canvas=renderer.domElement;el.appendChild(canvas)
@@ -365,7 +366,7 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    if(join.section.visible){join.move(t);for(const k of ids)groups[k].visible=false;return}
    for(const k of ids){
      const g=groups[k]
-     g.visible=linked||xray?true:id==='stick'?mounted.has(k)||k==='sticks':id==='press'?(covered||k!=='back'&&k!=='screws'):
+     g.visible=linked||xray?true:id==='stick'?(mounted.has(k)||k==='sticks')&&(!shellOpen||!faceUnit.has(k)):id==='press'?(covered||k!=='back'&&k!=='screws'):
        id?(k===id||id==='main'&&k==='sticks'):
        stage===6?board.has(k):stage===10||stage===1?true:!stage?mounted.has(k):parts[k].step>=stage
      if(lens==='switch'&&!['bumper','key','face','back','triggers','beam','screws'].includes(k))g.visible=false
@@ -460,6 +461,7 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
    socket(false)
    seen=true;step=st.step;id=st.id;labels=st.labels;amount=id==='press'?0:+$('#spacing').value/100
    covered=!!st.covered
+   shellOpen=id==='stick'&&!!st.shellOpen
    linked=!!st.linked;xray=!!st.xray;lens=st.lens||'all'
    if(st.socket)socket(true)
    finishes()
@@ -777,6 +779,7 @@ export async function viewer(onPick,hold,onSurface=()=>{},options={}){
      else wake()
    },
    cover(show){if(id!=='press')return;clearHover();finish();covered=show;arrange(step,amount);wake()},
+   shell(open){if(id!=='stick')return;clearHover();finish();shellOpen=!!open;arrange(step,amount);wake()},
    orbit(v){if(auto===v)return;clearHover();auto=v;vx=vy=0;if(v)activePreset(null);wake()},
    preset(d){reset(d==='front'?Q():d==='back'?spin(0,pi,0):spin(pi/2,0,0),d)},
    clasp(f){

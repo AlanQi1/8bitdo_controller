@@ -42,8 +42,10 @@ class Element {
   getAttribute(k) { return this.attrs[k]??null }
   get offsetLeft() { return this.parentElement.children.indexOf(this)*this.offsetWidth }
   getBoundingClientRect() { return {left:0,top:0,right:this.clientWidth,bottom:this.clientHeight} }
+  get innerHTML() { return this._html ?? '' }
   set innerHTML(html) {
     assert.doesNotMatch(html,/\bundefined\b/,'Missing icon, image or copy')
+    this._html = html
     this.children = []
     let node = this
     for (const [token,tag,attrs] of html.matchAll(/<\/?([a-z][\w-]*)\b([^>]*)>/gi)) {
@@ -78,6 +80,7 @@ class Element {
   showModal() { this.open=true }
   close() { this.open=false }
   focus() { document.activeElement=this }
+  blur() { if (document.activeElement===this) document.activeElement=document.body }
   scrollTo({left}) { this.scrollLeft=Math.max(0,left) }
   scrollIntoView() {}
   setPointerCapture() {}
@@ -143,6 +146,7 @@ const view = {
   pose(state){
     pose=state
     calls.cover=state.covered
+    calls.shell=state.shellOpen
     calls.lens=state.lens
     calls.springs=state.lens==='spring'
     sticks[-1]=[0,0]; sticks[1]=[0,0]
@@ -166,7 +170,7 @@ view.press=(k,value,direct)=>{
   levels[k]=value
   calls.direct=direct
 }
-for (const op of ['preset','reset','labels','zoom','orbit','clasp','expand','cover']) view[op]=value=>{calls[op]=value}
+for (const op of ['preset','reset','labels','zoom','orbit','clasp','expand','cover','shell']) view[op]=value=>{calls[op]=value}
 runInNewContext(app, {
   document, window, performance:{now:()=>now}, parts, steps, captions, __PHOTOS__:photos, __THUMBS__:photos, __COVER__:cover,
   ...inspect, imageStage, createStudy, mechanicalSound:()=>sound,
@@ -191,7 +195,7 @@ function scene(step, id=null, reference) {
   assert.equal(pose.step,step)
   assert.equal(pose.id,id)
   assert.equal($('[aria-current=step]').dataset.step,String(step))
-  const photo=id==='press'?(calls.cover?2:calls.lens==='switch'?16:3):id==='joint'?3:id==='stick'?7:id?parts[id].photo:steps[step][2]
+  const photo=id==='press'?(calls.cover?2:calls.lens==='switch'?16:3):id==='joint'?3:id==='stick'?(calls.shell?13:7):id?parts[id].photo:steps[step][2]
   assert.equal(Number($('.reference').dataset.pic),reference??photo)
 }
 function slide(value) {
@@ -447,15 +451,16 @@ for (const id of Object.keys(parts)) {
     assert.equal($('#mates').getAttribute('aria-pressed'),'false')
     assert.equal(inspect.readRoute(window.location.hash).context,false)
   }
-  click('[data-read]')
-  assert.ok(!$('#reading').hidden)
-  assert.equal($('#readTitle').textContent,parts[id].name)
-  assert.equal($('#reading p').textContent,parts[id].info)
-  const related=document.querySelectorAll('[data-related]').map(b=>b.dataset.related)
+  assert.equal(document.querySelector('[data-read]'),undefined,'Part details are unified inside #study')
+  click('.question')
+  assert.ok(!$('#study').hidden)
+  assert.equal($('#studyTitle').textContent,lessons[id].title)
+  assert.equal($('#studySpec').textContent,'结构实测 · '+parts[id].info)
+  const related=document.querySelectorAll('#studyMates [data-compare]').map(b=>b.dataset.compare)
   assert.deepEqual(related,inspect.mates(id))
   assert.ok(related.length && related.every(k=>k!==id && Object.hasOwn(parts,k)))
-  click('#fold')
-  assert.ok($('#reading').hidden)
+  click('#closeStudy')
+  assert.ok($('#study').hidden)
   click('.reference')
   assert.equal($('#large').src,photos[parts[id].photo-1])
   pad.press('b'); scene(10,id)
@@ -523,6 +528,24 @@ for(const [name,step] of [['joint',1],['press',2],['stick',6]]) {
 click('#panel [data-demo=stick]')
 scene(6,'stick')
 assert.ok($('#gap').hidden && $('#tryKeys').hidden && $('#sounds').hidden)
+assert.ok(!$('#stickHint').hidden)
+assert.match($('#labTaskHead').textContent,/导光圈追光/)
+assert.equal($('.taskLink').dataset.learn,'rings')
+assert.match($('#panel').innerHTML,/取下前壳/)
+click('[data-shell]')
+scene(6,'stick')
+assert.equal(calls.shell,true)
+assert.equal($('[data-shell]').textContent,'装上前壳')
+assert.match($('#labTaskHead').textContent,/裸板灯珠联动/)
+assert.equal($('.taskLink').dataset.learn,'sticks')
+assert.equal(window.location.hash,'#demo=stick&shell=open')
+assert.equal(Number($('.reference').dataset.pic),13)
+click('[data-shell]')
+scene(6,'stick')
+assert.equal(calls.shell,false)
+assert.equal($('[data-shell]').textContent,'取下前壳')
+assert.match($('#labTaskHead').textContent,/导光圈追光/)
+assert.equal(window.location.hash,'#demo=stick')
 assert.match($('#plot').getAttribute('aria-label'),/WASD/)
 const centred={'-1':[0,0],1:[0,0]}
 key('a');key('W');key('i');key('L')
@@ -601,12 +624,14 @@ assert.ok($('#reading').hidden)
 click('#mates')
 assert.equal(calls.inspect,true)
 assert.equal(window.location.hash,'#part=main&step=0&fit=1')
-click('[data-read]');key('Escape')
-assert.ok($('#reading').hidden)
+click('.question');key('Escape')
+assert.ok($('#study').hidden)
 scene(0,'main')
-click('[data-read]');click('[data-related=sticks]')
+click('.question');click('#studyMates [data-compare=sticks]')
 scene(0,'sticks')
 assert.equal(pose.linked,false)
+assert.ok(!$('#study').hidden)
+click('#closeStudy')
 click('#mates');click('#mates')
 assert.equal(calls.inspect,false)
 key('b');scene(0)
@@ -656,16 +681,26 @@ assert.ok(!image.classList.contains('expand'))
 assert.equal(image.style.transform,'translate3d(0px,0px,0) scale(1)')
 key('b')
 
-// Each stage leads to a specific part. Lessons must be reachable from the
-// model and the index, and the practice journal must never drive the pad.
+// Hero acts as a teardown outcome showcase with 4 theme cards and overview entry;
+// each teardown step (1..10) opens its part lesson in a single click.
 assert.deepEqual(Object.keys(lessons).sort(),Object.keys(parts).sort())
+click('[data-step=0]')
+assert.ok($('.heroMetrics') && $('.heroThemes'))
+assert.equal(document.querySelectorAll('.heroThemes [data-archive]').length,4)
+click('.heroThemes [data-archive=装配]')
+assert.ok($('#handbook').open && $('#overview').hidden && !$('#lessons').hidden)
+click('#handbook [data-close]')
+click('.actions [data-archive]')
+assert.ok($('#handbook').open && !$('#overview').hidden)
+click('#overview .ovCard')
+assert.ok($('#overview').hidden && !$('#lessons').hidden)
+click('#handbook [data-close]')
 for(const step of steps.keys()){
+  if(step===0)continue
   click('[data-step='+step+']')
   const k=$('.question').dataset.learn
   assert.ok(parts[k])
   click('.question');scene(step,k)
-  assert.equal($('.question').dataset.learn,k)
-  click('.question')
   assert.equal($('#studyTitle').textContent,lessons[k].title)
   assert.equal($('#principle').textContent,lessons[k].principle)
   assert.equal($('#panel').inert,true)
@@ -708,7 +743,7 @@ for(const theme of ['装配','手感','布局','反馈']){
     click('#closeStudy');click('.question')
     assert.equal(memo.value,'<input> '+k)
     memo.value='';memo.oninput()
-    assert.equal(memos.size,0)
+    assert.ok(!memos.has('82cf.design.v1.'+k))
     click('[data-compare]');assert.equal(pose.id,l.compare)
     assert.equal($('#studyTitle').textContent,lessons[l.compare].title)
     key('Escape');assert($('#study').hidden)
@@ -716,14 +751,110 @@ for(const theme of ['装配','手感','布局','反馈']){
   }
 }
 assert.equal(visited.size,24)
+assert.equal($('#bookProgress').textContent,'24/24')
 for(const [k,lens] of [['triggers','spring'],['bumper','switch']]){
   pick(k);click('.question');click('#compare [data-demo]')
   assert.equal(pose.id,'press');assert.equal(pose.lens,lens)
   assert($('#study').hidden)
   click('[data-lens=rear]')
   assert.equal(inspect.readRoute(window.location.hash).lens,'rear')
+  assert.match($('#labTaskHead').textContent,/背面空间检查/)
+  click('[data-lens=rear]')
+  assert.equal(calls.lens,'all','Clicking active rear lens toggles back to all')
+  assert.equal(inspect.readRoute(window.location.hash).lens,'all')
+  assert.match($('#labTaskHead').textContent,/握持手感对比/)
+  click('[data-lens=switch]')
+  assert.equal(calls.lens,'switch')
+  assert.match($('#labTaskHead').textContent,/副板微动触发/)
+  assert.equal($('.taskLink').dataset.learn,'bumper')
+  click('[data-lens=switch]')
+  assert.equal(calls.lens,'all','Clicking active switch lens toggles back to all')
   key('b');assert.equal(pose.id,k)
 }
-console.log('Study OK — all stages, 24 lessons, paired parts, photo evidence, local notes and four press views')
+
+// Lab task CTA jumps straight to the paired lesson.
+click('#mechanics');click('#demos [data-demo=joint]')
+assert.match($('#labTaskHead').textContent,/卡扣退让/)
+click('.taskLink')
+assert.equal(pose.id,'screws')
+assert.ok(!$('#study').hidden)
+click('#closeStudy')
+
+// Escape inside memo blurs the textarea first without dismissing the study panel.
+pick('rings');click('.question')
+assert.ok(!$('#study').hidden)
+assert.equal(window.location.hash,'#part=rings&step=1&study=1')
+const memoBox=$('#memo')
+memoBox.focus()
+key('Escape',{target:memoBox})
+assert.ok(!$('#study').hidden,'Escape in memo must blur first, not close study')
+assert.notEqual(document.activeElement,memoBox)
+key('Escape')
+assert.ok($('#study').hidden)
+assert.equal(window.location.hash,'#part=rings&step=1')
+
+// Deep-link routes restore both stick shell=open and part study=1 without extra history entries.
+const routesBeforeDeep=routes.length
+route('#demo=stick&shell=open')
+scene(6,'stick')
+assert.equal(pose.shellOpen,true)
+assert.match($('#panel').innerHTML,/装上前壳/)
+route('#part=caps&study=1')
+scene(6,'caps')
+assert.ok(!$('#study').hidden)
+assert.equal($('#studyTitle').textContent,lessons.caps.title)
+assert.equal(routes.length,routesBeforeDeep)
+
+// Floating workbench photo reference from panel pin button, study, and gallery.
+assert.ok($('#peek').hidden)
+click('#closeStudy')
+click('[data-pinref]')
+assert.ok(!$('#peek').hidden)
+assert.equal($('#peekImg').src,photos[parts.caps.photo-1])
+click('#peekClose')
+assert.ok($('#peek').hidden)
+click('.question')
+click('#pinProof')
+assert.ok(!$('#peek').hidden)
+assert.equal($('#peekImg').src,photos[parts.caps.photo-1])
+click('#peekNext')
+assert.equal($('#peekImg').src,photos[parts.caps.photo%photos.length])
+click('#peekPrev')
+assert.equal($('#peekImg').src,photos[parts.caps.photo-1])
+click('#peekSize')
+assert.ok($('#peek').classList.contains('wide'))
+click('#peekExpand')
+assert.ok($('#gallery').open)
+click('#nextPic')
+click('#pinPhoto')
+assert.ok(!$('#gallery').open && !$('#peek').hidden)
+click('#peekClose')
+assert.ok($('#peek').hidden)
+
+// Handbook overview, theme counts, and Markdown note import round-trip safely.
+click('#closeStudy')
+click('[data-step=0]')
+click('#book')
+assert.ok(!$('#overview').hidden)
+assert.match($('#subjects [data-topic=装配]').innerHTML,/0\/6/)
+const sampleMd=[
+  '# 拆解学习与实践 · 8BitDo Ultimate C',
+  '## 01 前壳 · 布局',
+  '### 我的实践记录',
+  '> <script>alert(1)</script> 实测壁厚均匀',
+  '## 24 外部螺钉 · 装配',
+  '### 我的实践记录',
+  '> 4 颗 T6 规格一致'
+].join('\n')
+const importFile=$('#importFile')
+await importFile.onchange({target:{value:'notes.md',files:[{async text(){return sampleMd}}]}})
+assert.equal(memos.get('82cf.design.v1.face'),'<script>alert(1)</script> 实测壁厚均匀')
+assert.equal(memos.get('82cf.design.v1.screws'),'4 颗 T6 规格一致')
+assert.match($('#subjects [data-topic=装配]').innerHTML,/1\/6/)
+assert.match($('#subjects [data-topic=布局]').innerHTML,/1\/6/)
+assert.equal($('#bookProgress').textContent,'2/24')
+assert.match($('#stats').textContent,/已导入 2 组/)
+click('#handbook [data-close]')
+console.log('Study OK — all stages, 24 lessons, paired parts, photo evidence, local notes, import/progress, peek compare, and four press views')
 
 console.log('Interface OK — '+steps.length+' scenes, '+Object.keys(parts).length+' parts, '+photos.length+' photo links, demos, input, details, routes and playback')
